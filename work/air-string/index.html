@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Air string by Zaid Waizzada</title>
+<meta name="description" content="An instrument you play in the air. Your camera tracks both hands and stretches a string between them.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Air string by Zaid Waizzada">
+<meta property="og:description" content="An instrument you play in the air. Your camera tracks both hands and stretches a string between them.">
+<meta property="og:url" content="https://zaidswaiz.github.io/work/air-string/">
+<meta property="og:image" content="https://zaidswaiz.github.io/images/air-string.jpg">
+<meta property="og:image:alt" content="Two tracked hands drawn as red lines and green joints, with a glowing string vibrating between them">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://zaidswaiz.github.io/work/air-string/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23c3161c'/%3E%3Cpath d='M9 9H23L9 23H23' stroke='%23fff' stroke-width='3.5' fill='none' stroke-linejoin='round' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="../../site.css"></head>
+<body class="page" id="top">
+<header class="band"><div class="in"><nav><a href="../../">Zaid Waizzada</a><span><a href="../../#air-string">Projects</a><a href="../../#about">About</a></span></nav>
+ <h1>Air string</h1>
+ <p class="lead">An instrument you play in the air. Your camera tracks both hands and stretches a string between them.</p>
+ <div class="go"><a class="btn" href="../../air-string/">Play it</a><a class="src" href="https://github.com/zaidswaiz/zaidswaiz.github.io/tree/main/air-string">View the code</a></div></div></header>
+<main>
+<section class="band dark shot"><div class="in"><figure><div class="clip"><div class="pic"><img src="../../images/air-string.jpg" width="1120" height="700" alt="Two tracked hands drawn as red lines and green joints, with a glowing string vibrating between them"><video src="../../images/air-string.mp4" muted loop playsinline preload="none" aria-hidden="true"></video></div><button type="button" hidden>Pause</button></div><figcaption>Recorded in the app, playing by touch. With a camera, the drawn hands follow your own.</figcaption></figure></div></section>
+<section class="band silver"><div class="in"><h2>Playing it</h2><div><p>Pinch with one hand and point with the other to tie a string between them. Hands closer together play higher, and a flick of a finger plucks it.</p><p>Pinch both ends and open both hands, and the string stays in the air. Hang a few, then sweep a finger across them to strum.</p></div></div></section>
+<section class="band dark"><div class="in"><h2>How it works</h2><div><p>Everything happens in the browser. Video is processed on your device and is never sent or saved.</p></div><ol class="steps"><li><h3>Camera</h3><p>Each new video frame is shrunk and handed to a background worker.</p></li><li><h3>Hand tracking</h3><p>MediaPipe, a library from Google, finds 21 points on each hand.</p></li><li><h3>Gestures</h3><p>A pinch is measured against the size of your palm, so it works near or far from the camera.</p></li><li><h3>String</h3><p>The distance between your hands picks the note. The string is drawn and heard at the same moment.</p></li></ol></div></section>
+<section class="band silver"><div class="in"><h2>Making the sound</h2><div><p>There are no recordings in it. Each note is a short burst of noise sent around a loop, and every pass averages neighboring samples:</p><p class="eq">y[n] = g × ½ (y[n − N] + y[n − N − 1])</p><p>The averaging wears away the harsh frequencies first, which is how a real plucked string fades. The loop length N sets the pitch, and g sets how long the note rings. The method is called Karplus-Strong synthesis.</p></div></div></section>
+<section class="band dark"><div class="in"><h2>The hardest part</h2><div><p>Keeping up with your hands. Tracking first ran on the same thread as the drawing and the sound, so both had to wait for it, and the string lagged behind.</p><p>I moved tracking into a worker and made it look at each camera frame only once. Between results, each hand keeps gliding at its last speed, so the string stays with it.</p></div></div></section>
+<section class="band silver"><div class="in"><h2>What I would do next</h2><div><p>Tune the pinch and flick for more kinds of hands and cameras, and shrink the 25 MB download that camera play needs the first time.</p></div></div></section>
+</main>
+<footer class="band"><div class="in"><a href="../lanwatch/">Next project: Lanwatch</a><a href="../../#contact">Get in touch</a></div></footer>
+<script src="../../clip.js"></script>
+</body></html>

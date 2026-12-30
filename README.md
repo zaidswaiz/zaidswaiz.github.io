@@ -6,7 +6,7 @@ Live at [zaidswaiz.github.io](https://zaidswaiz.github.io).
 
 ### Air string
 
-An instrument you play in the air. The camera tracks both hands and stretches a string between them. Pinch with one hand, point with the other, and flick a finger to pluck. Hands closer together play higher.
+An instrument you play in the air. The camera tracks both hands and stretches a string between them. Pinch with one hand, point with the other, and flick a finger to pluck. Hands closer together play higher. Pinch both ends and let go to leave a string hanging, then sweep a finger across several to strum.
 
 [Play it](https://zaidswaiz.github.io/air-string/) · [Code](air-string/)
 

@@ -27,6 +27,8 @@ h1{position:relative;z-index:1;pointer-events:none;font-size:clamp(76px,17vw,210
 #harp path{fill:none;stroke-width:3;stroke-linecap:round}
 main{padding-block:clamp(48px,7vw,96px)}
 article{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
+article+article{margin-top:clamp(56px,8vw,110px)}
+.edge{outline:1px solid #cfd6ea}
 .pic{display:block;border-radius:10px;overflow:hidden;background:var(--ink)}
 .pic img{display:block;width:100%;height:auto}
 h2{font-size:clamp(38px,5vw,60px);line-height:1.02;letter-spacing:-.025em;margin:0 0 14px}
@@ -61,6 +63,16 @@ footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items
    <p>It runs entirely in the browser with JavaScript, Canvas, Web Audio and MediaPipe hand tracking. Video never leaves your device.</p>
    <div class="go"><a class="btn" href="air-string/">Play it</a><a class="src" href="https://github.com/zaidswaiz/zaidswaiz.github.io/tree/main/air-string">View the code</a></div>
    <p class="note" >Camera play downloads about 25 MB the first time. You can also play by touch, with no camera.</p>
+  </div>
+ </article>
+ <article id="lanwatch">
+  <a class="pic edge" href="https://github.com/zaidswaiz/lanwatch" aria-label="Open Lanwatch on GitHub"><img src="images/lanwatch.png" width="1200" height="750" loading="lazy" alt="The Lanwatch dashboard listing three alerts: a DNS tunnel, lateral movement and a port scan, each with its evidence"></a>
+  <div>
+   <h2>Lanwatch</h2>
+   <p>A self-hosted network traffic analyzer for home labs. It learns what is normal on a network, then sends an alert for port scans, lateral movement and DNS tunnels.</p>
+   <p>It's written in Python with no dependencies. Detection uses sequential hypothesis testing, a Gamma-Poisson model and entropy.</p>
+   <div class="go"><a class="btn" href="https://github.com/zaidswaiz/lanwatch">View on GitHub</a><a class="src" href="https://github.com/zaidswaiz/lanwatch/blob/main/docs/how-it-works.md">How it works</a></div>
+   <p class="note">The dashboard shows simulated traffic.</p>
   </div>
  </article>
 </div></main>

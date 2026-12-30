@@ -12,6 +12,12 @@ An instrument you play in the air. The camera tracks both hands and stretches a 
 
 Built with plain JavaScript, Canvas and Web Audio. Hand tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) by Google, included in `air-string/v` under the Apache License 2.0.
 
+### Lanwatch
+
+A self-hosted network traffic analyzer for home labs. It learns what is normal, then alerts on port scans, lateral movement and DNS tunnels. Written in Python with no dependencies.
+
+[Code and setup guide](https://github.com/zaidswaiz/lanwatch)
+
 ## Run it locally
 
 ```

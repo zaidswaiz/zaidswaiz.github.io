@@ -22,7 +22,7 @@ nav a,footer a{text-decoration:none}:is(nav,footer) a:hover{text-decoration:unde
 nav a,footer a{display:inline-flex;align-items:center;min-height:44px}
 nav span{display:flex;gap:22px}
 .lead{font-size:clamp(19px,2vw,26px);line-height:1.35;max-width:30em;margin:clamp(12px,2vh,22px) 0 0}
-h1{white-space:nowrap;font-size:clamp(44px,14.4vw,184px);line-height:.95;letter-spacing:-.04em;margin:clamp(28px,5vw,64px) 0 0 -.04em}
+h1{white-space:nowrap;font-size:clamp(44px,min(14.4vw,36px + 5.8vw),120px);line-height:.95;letter-spacing:-.04em;margin:clamp(28px,5vw,64px) 0 0 -.04em}
 article,section{padding-block:clamp(48px,7vw,96px)}
 article .in{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center}
 .clip{position:relative}
@@ -47,7 +47,7 @@ footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items
 @media(max-width:820px){article .in,section .in{grid-template-columns:minmax(0,1fr)}}
 
 /* project pages */
-.page h1{white-space:normal;font-size:clamp(56px,10vw,132px)}
+.page h1{white-space:normal;font-size:clamp(56px,36px + 5vw,108px)}
 .page h2{font-size:clamp(30px,3.4vw,44px);line-height:1.08}
 h3{font-size:21px;line-height:1.25;margin:0 0 8px}
 .shot{padding-block:clamp(32px,5vw,72px)}.shot .in{display:block;max-width:1040px}

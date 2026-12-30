@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-welI5OrHVbO8vdyC0c+9L08CVh+y1tarzKWeHIkZSOQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-kcEWEYdxwjGsd+cUAsqdsVAc3hV4hUukfDr3Q6qyvEQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Air string</title>
 <meta name="description" content="A musical instrument you play in the air. Your camera tracks both hands and stretches a string between them.">
@@ -289,9 +289,14 @@ function drawSparks(v){
 /* ---------- main loop ---------- */
 let tracker=null,busy=false,seen=-1,frames=0,delay=0,fpsT=0,tipT=0,acc=0,prev=0;
 const broke=e=>{console.error(e);tracker?.end();tracker=null;busy=false;if(mode==='cam')quit('Hand tracking stopped on this device. You can still play by touch.')};
-async function track(t){                       // send the newest picture whenever the tracker is free
-  if(busy||!tracker||mode!=='cam'||vid.readyState<2||vid.currentTime===seen)return;
-  seen=vid.currentTime;busy=true;
+// A camera gives about 30 pictures a second and the screen draws 60 or more, so only track pictures that are new.
+let shot=0,shot0=-1;const frameCb='requestVideoFrameCallback' in vid;
+function watch(){if(mode==='cam')vid.requestVideoFrameCallback(now=>{shot=now;track();watch()})}
+async function track(){                        // send the newest picture whenever the tracker is free
+  if(busy||!tracker||mode!=='cam'||vid.readyState<2)return;
+  if(!frameCb){const now=performance.now();if(vid.currentTime===shot0||now-shot<30)return;shot0=vid.currentTime;shot=now}
+  if(shot<=seen)return;
+  const t=seen=shot;busy=true;
   if(vid.videoWidth)setFrame(vid.videoWidth,vid.videoHeight);
   try{await tracker.send(t)}catch(e){broke(e)}
 }
@@ -300,7 +305,7 @@ function result(list,t){
   const now=performance.now();frames++;delay+=(now-t-delay)*.15;
   feed(list.map(l=>l.map(p=>({x:(1-p.x)*F.w,y:p.y*F.h}))),t);
   if(str&&t-tipT>1600){tipT=t;const p=hands[0].lm[8];log(`index tip ${(p.x/F.w).toFixed(3)}, ${(p.y/F.h).toFixed(3)}`,'length '+str.len.toFixed(2),'#8b8f99')}
-  track(now);
+  track();
 }
 function hint(){
   const n=hands.length;
@@ -310,7 +315,7 @@ function hint(){
 }
 function loop(t){
   requestAnimationFrame(loop);
-  if(mode==='cam')track(t);else{drawnHands(t);frames++}
+  if(mode==='cam'){if(!frameCb)track()}else{drawnHands(t);frames++}
   glide(t);
   acc=Math.min(50,acc+t-prev);prev=t;while(acc>=16){acc-=16;stepString()}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);const v=view();
@@ -323,7 +328,7 @@ function loop(t){
 
 /* ---------- starting and stopping ---------- */
 const say=(m,bad)=>{$('msg').textContent=m;$('msg').className=bad?'bad':''};
-function enter(m){mode=m;busy=false;seen=-1;delay=0;hands=[];str=null;sparks=[];ends=null;played=0;$('rows').replaceChildren();B.classList.toggle('intro',m==='demo');$('stage').classList.toggle('cam',m==='cam');size()}
+function enter(m){mode=m;busy=false;seen=shot=0;delay=0;hands=[];str=null;sparks=[];ends=null;played=0;$('rows').replaceChildren();B.classList.toggle('intro',m==='demo');$('stage').classList.toggle('cam',m==='cam');size()}
 function quit(m){vid.srcObject?.getTracks().forEach(x=>x.stop());vid.srcObject=null;enter('demo');$('cam').disabled=false;say(m||'Video is processed on this device and is never sent or saved.',!!m)}
 async function bytes(url,tick){
   const r=await fetch(url);if(!r.ok)throw Error(url+' '+r.status);
@@ -379,7 +384,7 @@ $('cam').onclick=async()=>{
     $('cam').disabled=false;
     say(e.name==='NotFoundError'?'No camera was found. You can still play by touch.':e.name==='NotReadableError'?'Another app is using the camera. Close it and try again.':'The camera is not available here. Some in-app browsers block it, so open this page in Safari or Chrome and allow the camera, or play by touch.',true);return;
   }
-  try{vid.srcObject=s;await vid.play();await loadTracker();enter('cam')}
+  try{vid.srcObject=s;await vid.play();await loadTracker();enter('cam');if(frameCb)watch()}
   catch(e){console.error(e);quit('Hand tracking could not load. Check your connection and try again, or play by touch.')}
 };
 $('touch').onclick=()=>{audioOn();enter('touch');$('stage').focus({preventScroll:true})};

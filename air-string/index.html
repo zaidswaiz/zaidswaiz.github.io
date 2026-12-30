@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Air string</title>
+<meta name="description" content="A musical instrument you play in the air. Your camera tracks both hands and stretches a string between them.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+:root{color-scheme:dark;--ink:#fff;--dim:#b9bcc4;--green:#8dff4a;--red:#ff3226;--mono:"JetBrains Mono",ui-monospace,Menlo,monospace}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overflow:hidden;background:#0b0d14;color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif}
+#stage{position:fixed;inset:0;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+ background:radial-gradient(90% 80% at 78% 12%,#2347c9 0,#152a78 28%,#0d1331 58%,#0b0d14 100%)}
+video,canvas{position:absolute;inset:0;width:100%;height:100%}
+video{object-fit:cover;transform:scaleX(-1);opacity:0;transition:opacity .4s}
+.cam video{opacity:1}
+button,select{font:500 16px/1 "Hanken Grotesk",system-ui,sans-serif;color:inherit;min-height:44px;border-radius:8px;border:1px solid #ffffff4d;background:#0b0d14b8;padding:0 14px;cursor:pointer}
+:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+#bar{position:fixed;z-index:3;top:0;left:0;right:0;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:calc(10px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left))}
+#bar label{display:flex;align-items:center;gap:8px;background:#0b0d14b8;border:1px solid #ffffff4d;border-radius:8px;min-height:44px;padding:0 12px;font-size:15px}
+#bar input{width:92px;height:44px;accent-color:var(--green)}
+#stop{margin-left:auto}
+#log{position:fixed;z-index:2;right:env(safe-area-inset-right);bottom:env(safe-area-inset-bottom);width:min(430px,100%);background:#05070be0;border:1px solid #ffffff59;font:13px/1.55 var(--mono);pointer-events:none}
+#log div{display:flex;justify-content:space-between;gap:12px;padding:3px 12px;white-space:nowrap}
+#log .h{border-bottom:1px solid #ffffff59;font-weight:600}
+#fps{color:var(--green)}
+#stats{color:#ffd9a0}
+#rows{list-style:none;margin:0;padding:2px 12px 8px;height:216px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+#rows li{display:flex;justify-content:space-between;gap:12px;white-space:nowrap;flex:none}
+#rows b{font-weight:400;color:#fff;width:112px;flex:none}
+#intro{position:fixed;z-index:4;left:0;bottom:0;padding:24px calc(24px + env(safe-area-inset-right)) calc(28px + env(safe-area-inset-bottom)) calc(24px + env(safe-area-inset-left));max-width:560px}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:0 0 10px;font-weight:700}
+#intro p{margin:0 0 16px;max-width:46ch}
+#intro .go{display:flex;flex-wrap:wrap;gap:10px}
+#cam{background:var(--green);color:#0b1405;border-color:var(--green);font-weight:700;padding:0 20px}
+#msg{min-height:1.5em;margin:12px 0 0!important;font-size:15px;color:var(--dim)}
+#msg.bad{color:#ffc3a8}
+#hint{position:fixed;z-index:2;left:50%;top:calc(74px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);text-align:center;background:#0b0d14c7;border-radius:8px;padding:8px 14px;margin:0;pointer-events:none}
+[hidden]{display:none!important}
+body:not(.intro) #intro{display:none}
+.intro #log,.intro #bar,.intro #hint{display:none}
+@media(max-width:700px){#rows{height:112px}#log{font-size:13px}#bar label span{display:none}#bar input{width:80px}#hint{top:calc(70px + env(safe-area-inset-top))}}
+@media(max-height:480px){#rows{height:72px}#log{width:370px}#intro p{margin-bottom:10px}}
+</style></head>
+<body class="intro">
+<div id="stage" tabindex="0" aria-label="Playing area. Left and right arrows change the note, space plays it."><video id="v" playsinline muted></video><canvas id="c"></canvas></div>
+<div id="bar">
+ <select id="scale" aria-label="Scale"><option value="minor">C minor</option><option value="major">C major</option><option value="penta">C pentatonic</option><option value="chrom">All notes</option></select>
+ <label><span>Flick sensitivity</span><input id="sens" type="range" min="0" max="100" value="55" aria-label="Flick sensitivity"></label>
+ <button id="stop">Stop</button>
+</div>
+<p id="hint" role="status"></p>
+<div id="log" aria-hidden="true"><div class="h"><span>live tracking</span><span id="fps">0 fps</span></div><div id="stats"></div><ul id="rows"></ul></div>
+<section id="intro">
+ <h1>Air string</h1>
+ <p>Pinch with one hand and point with the other to stretch a string between them. Hands closer together play higher. Flick a finger to pluck it.</p>
+ <div class="go"><button id="cam">Play with camera</button><button id="touch">Play by touch</button></div>
+ <p id="msg" role="status">Video is processed on this device and is never sent or saved.</p>
+</section>
+<script type="module">
+const $=i=>document.getElementById(i),B=document.body,ctx=$('c').getContext('2d'),vid=$('v');
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),mid=(a,b)=>({x:(a.x+b.x)/2,y:(a.y+b.y)/2});
+const LINKS=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+/* ---------- notes ---------- */
+const NAMES=['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
+const SCALES={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],penta:[0,3,5,7,10],chrom:[0,1,2,3,4,5,6,7,8,9,10,11]};
+let notes=[];
+const setScale=()=>{notes=[];for(let m=60;m<=84;m++)if(SCALES[$('scale').value].includes(m%12))notes.push(m);noteI=-1};
+let noteI=-1;
+const noteName=m=>NAMES[m%12]+(Math.floor(m/12)-1);
+const NEAR=.12,FAR=.72;                       // string length, as a share of the frame width
+function pickNote(len){                       // short string = high note, with a little stickiness at the edges
+  const p=(1-clamp((len-NEAR)/(FAR-NEAR),0,1))*(notes.length-1);
+  if(noteI<0||Math.abs(p-noteI)>.62)noteI=Math.round(p);
+  return notes[noteI];
+}
+
+/* ---------- sound: Karplus-Strong plucked string ---------- */
+let ac,out;const bufs={};
+function audioOn(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}   // sound even with the iPhone mute switch on
+  if(!ac){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    out=ac.createDynamicsCompressor();out.connect(ac.destination);
+    const n=ac.sampleRate*1.8|0,ir=ac.createBuffer(2,n,ac.sampleRate);
+    for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**3}
+    const rv=ac.createConvolver(),wet=ac.createGain();rv.buffer=ir;wet.gain.value=.22;
+    out.input=ac.createGain();out.input.connect(out);out.input.connect(rv);rv.connect(wet);wet.connect(out);
+  }
+  if(ac.state!=='running')ac.resume().catch(()=>{});
+}
+function noteBuf(m){
+  if(bufs[m])return bufs[m];
+  const sr=ac.sampleRate,f=440*2**((m-69)/12),P=sr/f-.5,N=Math.floor(P),fr=P-N,len=sr*2.6|0,b=ac.createBuffer(1,len,sr),d=b.getChannelData(0);
+  let lp=0,pk=0;
+  for(let i=0;i<=N+1;i++){lp+=.55*((Math.random()*2-1)-lp);d[i]=lp}
+  const at=i=>i<0?0:d[i],loss=.001**(1/(f*2.4));
+  for(let i=N+2;i<len;i++){
+    const x=at(i-N)*(1-fr)+at(i-N-1)*fr,y=at(i-N-1)*(1-fr)+at(i-N-2)*fr;
+    d[i]=loss*.5*(x+y);
+  }
+  for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(d[i]));
+  for(let i=0;i<len;i++)d[i]*=.9/pk*Math.min(1,(len-i)/2000);
+  return bufs[m]=b;
+}
+function sound(m,vel,pan){
+  if(!ac||ac.state!=='running')return;
+  const s=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+  s.buffer=noteBuf(m);f.type='lowpass';f.frequency.value=1500+vel*7500;g.gain.value=.25+.55*vel;
+  s.connect(f);f.connect(g);
+  if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=pan;g.connect(p);p.connect(out.input)}else g.connect(out.input);
+  s.start();
+}
+
+/* ---------- frame space: longest side is 1280, so speeds mean the same on every camera ---------- */
+let cw=1,ch=1,dpr=1,F={w:1280,h:720},mode='demo';
+function size(){dpr=Math.min(2,devicePixelRatio||1);cw=innerWidth;ch=innerHeight;$('c').width=cw*dpr;$('c').height=ch*dpr;if(mode!=='cam')setFrame(cw,ch)}
+function setFrame(w,h){const k=1280/Math.max(w,h);F={w:w*k,h:h*k}}
+const view=()=>{const a=cw/F.w,b=ch/F.h,fit=mode==='cam'&&Math.min(a,b)/Math.max(a,b)<.7,s=fit?Math.min(a,b):Math.max(a,b);   // show the whole picture when filling the screen would crop the hands away
+  vid.style.objectFit=fit?'contain':'cover';return{s,x:(cw-F.w*s)/2,y:(ch-F.h*s)/2}};
+
+/* ---------- string ---------- */
+const N=40,Y=new Float32Array(N),V=new Float32Array(N);let str=null,flash=0,sparks=[],played=0;
+function pluck(where,dir,vel){
+  const c=clamp(where,.12,.88)*(N-1);
+  for(let i=1;i<N-1;i++)V[i]+=dir*(6+16*vel)*Math.exp(-((i-c)**2)/30);
+  flash=1;
+}
+function stepString(){
+  for(let k=0;k<3;k++){
+    for(let i=1;i<N-1;i++)V[i]=(V[i]+.32*(Y[i-1]+Y[i+1]-2*Y[i]))*.991;
+    for(let i=1;i<N-1;i++)Y[i]=clamp(Y[i]+V[i]*.33,-90,90);
+  }
+  flash*=.93;
+}
+function burst(n,a,b){
+  if(calm)n=n>>2;
+  for(let i=0;i<n;i++){const t=Math.random();sparks.push({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,vx:(Math.random()-.5)*5,vy:(Math.random()-.7)*8,l:1,d:.012+Math.random()*.025})}
+  if(sparks.length>420)sparks.splice(0,sparks.length-420);
+}
+function play(where,dir,speed,verb='flick'){
+  const m=notes[noteI];if(m==null||!str)return;
+  const vel=clamp((speed-700)/2800,.12,1);
+  pluck(where,dir,vel);burst(24+50*vel|0,str.a,str.b);
+  if(mode!=='demo'){sound(m,vel,clamp((str.a.x+str.b.x)/F.w-1,-.6,.6));played++;log(`${verb} ${Math.round(speed)} px/s`,'play '+noteName(m),`hsl(${(m*47)%360} 75% 74%)`)}
+}
+
+/* ---------- log ---------- */
+function log(a,b,color){
+  const li=document.createElement('li'),s=document.createElement('span'),e=document.createElement('b');
+  s.textContent='> '+a;s.style.color=color||'#8fb6c9';e.textContent='→ '+b;li.append(s,e);$('rows').append(li);
+  while($('rows').childElementCount>12)$('rows').firstChild.remove();
+}
+
+/* ---------- gestures ---------- */
+let hands=[];   // two slots kept by position, because left/right labels can swap between frames
+const threshold=()=>3000-24*$('sens').value;
+function feed(list,t){
+  const next=[];
+  const pool=hands.filter(h=>t-h.t<350);
+  for(const lm of list){
+    let best=null,bd=260;for(const h of pool){const d=dist(h.raw[9],lm[9]);if(d<bd){bd=d;best=h}}
+    if(best)pool.splice(pool.indexOf(best),1);
+    const h=best||{born:t,armed:true,pin:false,pinT:-1e9,last:-1e9,lm:lm.map(p=>({...p}))},dt=Math.max(.008,(t-(h.t??t))/1000);
+    const palm=Math.max(20,dist(lm[0],lm[9])),gap=dist(lm[4],lm[8]);
+    if(h.raw){
+      const vx=(lm[8].x-h.raw[8].x)/dt,vy=(lm[8].y-h.raw[8].y)/dt,wr=dist(lm[0],h.raw[0])/dt;
+      h.speed=Math.max(0,Math.hypot(vx,vy)-.5*wr);h.vx=vx;h.vy=vy;   // half of whole-hand travel is discounted, so moving to a new note stays quiet
+    }else h.speed=0;
+    const was=h.pin;h.pin=gap/palm<(was?.5:.33);
+    if(h.pin){h.pinT=t;if(!was&&mode==='cam')log(`fingers touch, gap ${(gap/F.w).toFixed(2)}`,'pinch')}
+    const k=clamp(.45+dist(lm[8],h.lm[8])/60,.45,1);
+    h.lm=lm.map((p,i)=>({x:h.lm[i].x+(p.x-h.lm[i].x)*k,y:h.lm[i].y+(p.y-h.lm[i].y)*k}));
+    h.raw=lm;h.t=t;next.push(h);
+  }
+  hands=next.concat(pool).slice(0,2);          // a hand lost for a few frames keeps its place
+  const live=hands.length===2,held=hands.some(h=>t-h.pinT<450);
+  if(live&&held){
+    const [a,b]=[...hands].sort((p,q)=>p.lm[9].x-q.lm[9].x),end=h=>h.pin?mid(h.lm[4],h.lm[8]):h.lm[8];
+    const A=end(a),C=end(b),len=dist(A,C)/F.w;
+    if(!str){Y.fill(0);V.fill(0);noteI=-1;str={};burst(30,A,C);if(mode==='cam')log('string tied','length '+len.toFixed(2))}
+    str.a=A;str.b=C;
+    // a flick moves the string end, so the note is the one held just before the flick
+    if(hands.every(h=>h.speed<threshold()*.6)||noteI<0)pickNote(len);
+    str.len=len;
+    if(mode==='cam')for(const h of hands){
+      if(h.t!==t)continue;
+      if(h.armed&&h.speed>threshold()&&t-h.born>200&&t-h.last>130){
+        h.armed=false;h.last=t;
+        const nx=-(C.y-A.y),ny=C.x-A.x;play(h===a?.2:.8,Math.sign(h.vx*nx+h.vy*ny)||1,h.speed);
+      }else if(h.speed<threshold()*.5)h.armed=true;
+    }
+  }else if(str){burst(40,str.a,str.b);str=null;noteI=-1;if(mode==='cam')log(live?'fingers apart':'hand left the frame','let go')}
+}
+
+/* ---------- drawn hands for the opening scene and touch play ---------- */
+const PT=[[74,1042],[140,1028],[202,1002],[244,958],[293,939],[169,888],[204,842],[233,807],[258,779],[124,880],[204,903],[243,958],[258,998],[85,898],[168,950],[197,990],[215,1036],[55,931],[127,978],[156,1014],[167,1035]];
+const PR=[[786,959],[730,917],[692,858],[659,813],[634,771],[746,782],[701,742],[666,740],[636,744],[773,765],[744,702],[704,679],[665,671],[804,765],[798,696],[769,661],[733,640],[836,780],[859,727],[842,695],[808,677]];
+const pose=(P,o,at,k,w)=>P.map(([x,y],i)=>({x:at.x+(x-o[0])*k+w*Math.sin(i),y:at.y+(y-o[1])*k+w*Math.cos(i*2)}));
+let ends=null;
+function placeEnds(){const wide=mode==='demo'&&F.w>900;ends=[{x:F.w*(wide?.5:.3),y:F.h*(mode==='demo'?.36:.5)},{x:F.w*(wide?.75:.68),y:F.h*(mode==='demo'?.27:.42)}]}
+let demoT=0;
+function drawnHands(t){
+  if(!ends)placeEnds();
+  const k=clamp(F.w/1000,.55,1.15),s=t/1000,m=mode==='demo'&&!calm?1:0;
+  const L={x:ends[0].x+m*Math.sin(s*.7)*F.w*.03,y:ends[0].y+m*Math.cos(s*.9)*14},R={x:ends[1].x+m*Math.sin(s*.5+1)*F.w*.03,y:ends[1].y+m*Math.sin(s*.8)*14};
+  feed([pose(PT,[258,779],L,k,m*2*Math.sin(s*2)),pose(PR,[635,757],R,k,0)],t);
+  if(m&&t>demoT){demoT=t+1500;play(.3+.4*Math.random(),Math.random()<.5?-1:1,1500+1500*Math.random())}
+}
+const ptr=new Map();
+const toF=e=>{const v=view();return{x:(e.clientX-v.x)/v.s,y:(e.clientY-v.y)/v.s,t:performance.now()}};
+$('stage').addEventListener('pointerdown',e=>{
+  if(mode!=='touch')return;audioOn();$('stage').setPointerCapture(e.pointerId);
+  const p=toF(e);let g=-1,b=1e9;
+  hands.forEach(h=>{for(const q of h.raw){const d=dist(p,q);if(d<b){b=d;g=h.lm[9].x<str?.a.x?0:1}}});
+  p.g=b<46?g:-1;if(p.g>=0)p.o={x:ends[p.g].x-p.x,y:ends[p.g].y-p.y};ptr.set(e.pointerId,p);
+});
+$('stage').addEventListener('pointermove',e=>{
+  const o=ptr.get(e.pointerId);if(!o||mode!=='touch')return;const p=toF(e);
+  if(o.g>=0){let x=clamp(p.x+o.o.x,20,F.w-20);x=o.g?Math.max(x,ends[0].x+F.w*.1):Math.min(x,ends[1].x-F.w*.1);ends[o.g]={x,y:clamp(p.y+o.o.y,60,F.h-20)};return}
+  if(str){                                      // did this swipe cross the string?
+    const {a,b}=str,side=q=>(b.x-a.x)*(q.y-a.y)-(b.y-a.y)*(q.x-a.x),s0=side(o),s1=side(p);
+    const w=((p.x-a.x)*(b.x-a.x)+(p.y-a.y)*(b.y-a.y))/dist(a,b)**2;
+    if(s0*s1<0&&w>0&&w<1)play(w,Math.sign(s1),dist(o,p)/Math.max(.004,(p.t-o.t)/1000),'swipe');
+  }
+  p.g=-1;ptr.set(e.pointerId,p);
+});
+for(const x of['pointerup','pointercancel'])$('stage').addEventListener(x,e=>ptr.delete(e.pointerId));
+addEventListener('keydown',e=>{
+  if(mode!=='touch'||/SELECT|INPUT|BUTTON/.test(e.target.tagName))return;
+  const d={ArrowLeft:-1,ArrowRight:1}[e.key];
+  if(d){ends[1].x=clamp(ends[1].x+d*F.w*.043,ends[0].x+F.w*.1,F.w-20);e.preventDefault()}
+  if(e.key===' '&&!e.repeat){audioOn();play(.4,1,2200,'key');e.preventDefault()}
+});
+
+/* ---------- drawing ---------- */
+function drawHand(h,v){
+  const q=h.lm.map(p=>[v.x+p.x*v.s,v.y+p.y*v.s]);
+  ctx.strokeStyle='#ff3226';ctx.lineWidth=2.2;ctx.beginPath();
+  for(const [a,b] of LINKS){ctx.moveTo(...q[a]);ctx.lineTo(...q[b])}ctx.stroke();
+  ctx.fillStyle='#8dff4a';for(const p of q){ctx.beginPath();ctx.arc(p[0],p[1],4.6,0,7);ctx.fill()}
+}
+function drawString(v,t){
+  const a={x:v.x+str.a.x*v.s,y:v.y+str.a.y*v.s},b={x:v.x+str.b.x*v.s,y:v.y+str.b.y*v.s},L=dist(a,b)||1,nx=-(b.y-a.y)/L,ny=(b.x-a.x)/L;
+  const path=(k,o,ph)=>{ctx.beginPath();for(let i=0;i<N;i++){const f=i/(N-1),e=Math.sin(Math.PI*f),y=Y[i]*k*v.s+o*e*Math.sin(f*7+ph);const x0=a.x+(b.x-a.x)*f+nx*y,y0=a.y+(b.y-a.y)*f+ny*y;i?ctx.lineTo(x0,y0):ctx.moveTo(x0,y0)}ctx.stroke()};
+  const grad=(p,q,r)=>{const g=ctx.createLinearGradient(a.x,a.y,b.x,b.y);g.addColorStop(0,p);g.addColorStop(.55,q);g.addColorStop(1,r);return g};
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.lineCap=ctx.lineJoin='round';
+  ctx.strokeStyle=grad('#e9ff7a','#d8f7a0','#4d8dff');
+  for(const [w,al] of [[30,.05],[18,.09],[10,.2],[6,.35]]){ctx.lineWidth=w*(1+flash*.7);ctx.globalAlpha=al*(1+flash);path(1,0,0)}
+  ctx.globalAlpha=.4;ctx.lineWidth=1;for(let i=0;i<4;i++)path(-.5+i*.45,5+3*i,t/260+i*1.7);
+  ctx.globalAlpha=1;ctx.strokeStyle='#fffff0';ctx.lineWidth=2.6+flash*2;path(1,0,0);
+  ctx.restore();
+  if(noteI>=0){
+    const i=N>>1,x=(a.x+b.x)/2+nx*Y[i]*v.s,y=(a.y+b.y)/2+ny*Y[i]*v.s-16;
+    ctx.font='700 20px "Hanken Grotesk",sans-serif';ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle='#000a';const n=noteName(notes[noteI]);ctx.strokeText(n,x,y);ctx.fillStyle='#fff';ctx.fillText(n,x,y);
+  }
+}
+function drawSparks(v){
+  ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#fff';ctx.lineWidth=1.6;
+  for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.28;p.vx*=.98;p.l-=p.d;ctx.globalAlpha=Math.max(0,p.l);const x=v.x+p.x*v.s,y=v.y+p.y*v.s;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.vx*.8,y-Math.max(3,Math.abs(p.vy)*1.2));ctx.stroke()}
+  sparks=sparks.filter(p=>p.l>0&&p.y<F.h+20);ctx.restore();
+}
+
+/* ---------- main loop ---------- */
+let marker=null,lastV=-1,frames=0,fpsT=0,tipT=0,acc=0,prev=0;
+function track(t){
+  if(vid.readyState<2||vid.currentTime===lastV)return;lastV=vid.currentTime;
+  if(vid.videoWidth)setFrame(vid.videoWidth,vid.videoHeight);
+  let r;try{r=marker.detectForVideo(vid,t)}catch(e){console.error(e);quit('Hand tracking stopped on this device. You can still play by touch.');return}
+  frames++;
+  feed(r.landmarks.map(l=>l.map(p=>({x:(1-p.x)*F.w,y:p.y*F.h}))),t);
+  if(str&&t-tipT>1600){tipT=t;const p=hands[0].lm[8];log(`index tip ${(p.x/F.w).toFixed(3)}, ${(p.y/F.h).toFixed(3)}`,'length '+str.len.toFixed(2),'#8b8f99')}
+}
+function hint(){
+  const n=hands.length;
+  return mode==='touch'?(played<3?'Swipe across the string. Drag a hand to change the note.':'')
+    :!marker?'':n<2?(n?'Show your other hand too':'Hold both hands up to the camera')
+    :!str?'Touch thumb and index finger together on one hand':played<4?'Flick a finger to play':'';
+}
+function loop(t){
+  requestAnimationFrame(loop);
+  if(mode==='cam'){if(marker)track(t)}else{drawnHands(t);frames++}
+  acc=Math.min(50,acc+t-prev);prev=t;while(acc>=16){acc-=16;stepString()}
+  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);const v=view();
+  
+  hands.forEach(h=>drawHand(h,v));if(str)drawString(v,t);drawSparks(v);
+  if(t-fpsT>500){$('fps').textContent=Math.round(frames*1000/(t-fpsT))+' fps';frames=0;fpsT=t;
+    $('stats').textContent=`hands ${hands.length}   points ${hands.length*21}   strings ${str?1:0}   notes ${played}`;$('stats').style.whiteSpace='pre';
+    const h=hint();if($('hint').textContent!==h)$('hint').textContent=h;$('hint').hidden=!h}
+}
+
+/* ---------- starting and stopping ---------- */
+const say=(m,bad)=>{$('msg').textContent=m;$('msg').className=bad?'bad':''};
+function enter(m){mode=m;hands=[];str=null;sparks=[];ends=null;played=0;$('rows').replaceChildren();B.classList.toggle('intro',m==='demo');$('stage').classList.toggle('cam',m==='cam');size()}
+function quit(m){vid.srcObject?.getTracks().forEach(x=>x.stop());vid.srcObject=null;enter('demo');$('cam').disabled=false;say(m||'Video is processed on this device and is never sent or saved.',!!m)}
+async function bytes(url,tick){
+  const r=await fetch(url);if(!r.ok)throw Error(url+' '+r.status);
+  if(!r.body)return new Uint8Array(await r.arrayBuffer());
+  const rd=r.body.getReader(),parts=[];let n=0;
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;tick(value.length)}
+  const o=new Uint8Array(n);let i=0;for(const p of parts){o.set(p,i);i+=p.length}return o;
+}
+async function loadTracker(){
+  if(marker)return;
+  let got=0;const tick=n=>{got+=n;say(`Loading hand tracking, ${(got/1e6).toFixed(0)} of 25 MB`)};
+  const url=p=>new URL(p,document.baseURI).href;
+  const [lib,packed,wasm]=await Promise.all([import(url('v/vision_bundle.mjs')),bytes('v/hand_landmarker.json',tick),bytes('v/vision_wasm_internal.wasm',tick)]);
+  say('Starting hand tracking');
+  const model=Uint8Array.from(atob(JSON.parse(new TextDecoder().decode(packed)).data),c=>c.charCodeAt(0));   // stored as text, because the host only serves known file types
+  const bin=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
+  const make=(delegate,wasmBinaryPath)=>lib.HandLandmarker.createFromOptions({wasmLoaderPath:url('v/vision_wasm_internal.js'),wasmBinaryPath},{baseOptions:{modelAssetBuffer:model.slice(),delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minTrackingConfidence:.5});
+  const file=url('v/vision_wasm_internal.wasm');
+  for(const a of [['GPU',bin],['GPU',file],['CPU',file]])try{marker=await make(...a);break}catch(e){console.warn('tracker',a[0],e)}
+  URL.revokeObjectURL(bin);if(!marker)throw Error('tracker');
+}
+$('cam').onclick=async()=>{
+  audioOn();$('cam').disabled=true;say('Asking for the camera');
+  let s;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw Object.assign(Error(),{name:'NotAllowedError'});
+    s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
+  }catch(e){
+    $('cam').disabled=false;
+    say(e.name==='NotFoundError'?'No camera was found. You can still play by touch.':e.name==='NotReadableError'?'Another app is using the camera. Close it and try again.':'The camera is not available here. Some in-app browsers block it, so open this page in Safari or Chrome and allow the camera, or play by touch.',true);return;
+  }
+  try{vid.srcObject=s;await vid.play();await loadTracker();enter('cam')}
+  catch(e){console.error(e);quit('Hand tracking could not load. Check your connection and try again, or play by touch.')}
+};
+$('touch').onclick=()=>{audioOn();enter('touch');$('stage').focus({preventScroll:true})};
+$('stop').onclick=()=>quit();
+$('scale').onchange=setScale;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='demo'){audioOn();if(mode==='cam')vid.play().catch(()=>{})}});
+addEventListener('resize',()=>{size();ends=null});
+setScale();size();requestAnimationFrame(loop);
+</script></body></html>

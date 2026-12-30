@@ -1,0 +1,21 @@
+# Adam's portfolio
+
+Live at [zaidswaiz.github.io](https://zaidswaiz.github.io).
+
+## Projects
+
+### Air string
+
+An instrument you play in the air. The camera tracks both hands and stretches a string between them. Pinch with one hand, point with the other, and flick a finger to pluck. Hands closer together play higher.
+
+[Play it](https://zaidswaiz.github.io/air-string/) · [Code](air-string/)
+
+Built with plain JavaScript, Canvas and Web Audio. Hand tracking is [MediaPipe](https://github.com/google-ai-edge/mediapipe) by Google, included in `air-string/v` under the Apache License 2.0.
+
+## Run it locally
+
+```
+python3 -m http.server
+```
+
+Then open http://localhost:8000. The camera only works on localhost or HTTPS.

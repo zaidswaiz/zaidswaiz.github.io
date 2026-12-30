@@ -1,4 +1,4 @@
-# Adam's portfolio
+# Zaid's portfolio
 
 Live at [zaidswaiz.github.io](https://zaidswaiz.github.io).
 

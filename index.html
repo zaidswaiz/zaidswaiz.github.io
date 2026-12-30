@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q715zpPPNFWXli4p2bJZ5UQs6oys+jm+fow02ObYl/s=' 'sha256-h414WfASVY7F02UdzmuFxlNIItAZyAVt8I4bPENxTRQ='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-q715zpPPNFWXli4p2bJZ5UQs6oys+jm+fow02ObYl/s=' 'sha256-lJvp9o7up1rxL3IKbR/pHymLPXa5qh8DYY7qdt0AwwY='; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Zaid's portfolio</title>
 <meta name="description" content="Things Zaid has made, including Air string, an instrument you play in the air, and Lanwatch, a network traffic analyzer.">
@@ -22,7 +22,7 @@ body{margin:0;background:var(--black);color:var(--black);font:17px/1.55 "Hanken 
 .wait .band:not(.built) :is(h1,.pic,nav a,.go a,footer a,.w),.wait .band:not(.built,.cut) :is(p,h2,footer span){opacity:0}
 #skip{position:fixed;z-index:5;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));min-height:44px;padding:0 16px;border:1px solid #ffffff80;border-radius:8px;background:var(--black);color:#fff;font:500 16px/1 "Hanken Grotesk",system-ui,sans-serif;cursor:pointer}
 #skip[hidden]{display:none}
-header{min-height:clamp(420px,58vh,560px)}
+header{padding-bottom:clamp(48px,7vw,96px)}
 nav{display:flex;justify-content:space-between;align-items:center;min-height:68px}
 a{color:inherit;text-underline-offset:4px}
 nav a,footer a{display:inline-flex;align-items:center;min-height:44px}
@@ -45,7 +45,7 @@ section .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);ga
 section p{font-size:clamp(18px,1.6vw,21px)}section .note{font-size:16px;margin:12px 0 0}
 footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 24px;padding-block:26px}
 :focus-visible{outline:3px solid #fff;outline-offset:3px}.silver :focus-visible{outline-color:var(--red)}
-@media(max-width:820px){header{min-height:440px}article .in,section .in{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:820px){article .in,section .in{grid-template-columns:minmax(0,1fr)}}
 </style><script>document.documentElement.classList.add('wait');setTimeout(()=>{const c=document.documentElement.classList;if(!c.contains('on'))c.remove('wait')},4000)</script></head>
 <body>
 <button id="skip" hidden>Skip animation</button>
@@ -108,7 +108,7 @@ function ant(c,x,y,a,L,step,ink,lit,wave=0){     // drawn from above, one unit l
   for(const s of[-1,1]){const w=.012*Math.sin(step*.5+s)+wave*s*.07;c.beginPath();c.moveTo(.33,s*.035);c.lineTo(.41,s*.12+w);c.quadraticCurveTo(.49,s*.13+w,.55,s*.09+w*1.6);c.stroke()}
   const blob=(x,rx,ry)=>{c.beginPath();c.ellipse(x,0,rx,ry,0,0,7);c.fill()};
   blob(-.31,.2,.13);blob(-.095,.035,.032);blob(.055,.125,.068);blob(.27,.092,.085);
-  if(L>30){c.strokeStyle=lit;c.lineWidth=.014;                     // light along the back of the big ones
+  if(L>30){c.strokeStyle=lit;c.lineWidth=.014;                     // light along the back of the first ant
     c.beginPath();c.ellipse(-.31,0,.155,.09,0,3.5,5.3);c.stroke();
     c.beginPath();c.ellipse(.055,0,.09,.04,0,3.6,5.5);c.stroke();
     c.beginPath();c.ellipse(.27,0,.06,.052,0,3.7,5.4);c.stroke()}
@@ -122,17 +122,10 @@ class Band{
     this.el=el;this.box=el.querySelector('.in');this.state='wait';
     this.cv=document.createElement('canvas');this.cv.className='ants';this.cv.setAttribute('aria-hidden','true');el.append(this.cv);
     this.c=this.cv.getContext('2d');const s=getComputedStyle(el);this.ink=s.getPropertyValue('--ant').trim();this.lit=s.getPropertyValue('--lit').trim();
-    this.h1=el.querySelector('h1');this.trail=[]}
+    this.h1=el.querySelector('h1')}
   size(){this.D=Math.min(devicePixelRatio||1,2);this.W=this.el.clientWidth;this.H=this.el.clientHeight;
-    this.cv.width=this.W*this.D;this.cv.height=this.H*this.D;this.o=this.el.getBoundingClientRect();if(this.h1)this.line()}
+    this.cv.width=this.W*this.D;this.cv.height=this.H*this.D;this.o=this.el.getBoundingClientRect()}
   at(r){return{x:r.left-this.o.left,y:r.top-this.o.top,w:r.width,h:r.height}}
-  line(){                                        // the header's finished row of ants, each bigger than the last
-    const{W,H}=this,words=document.createRange();words.selectNodeContents(this.el.querySelector('.lead'));
-    const wide=W>820,N=wide?8:7,q=wide?1.5:1.42,L=[...Array(N)].map((_,k)=>q**k),sum=L.reduce((a,b)=>a+b,0)*1.12;
-    const left=wide?Math.max(this.at(words.getBoundingClientRect()).x+this.at(words.getBoundingClientRect()).w+24,W*.42):20,room=(wide?W*.96:W-14)-left;
-    const u=Math.min(room/sum,(wide?H*.42:104)/L[N-1]);let x=left+room-sum*u;
-    this.trail=L.map((l,k)=>{const len=l*u,cx=x+len*.56,f=k/(N-1);x+=len*1.12;
-      return{x:cx,y:wide?mix(H*.8,H*.47,f**1.6):mix(H-34,H-66,f**1.5),L:len,a:wide?-.12-.22*f:-.1-.08*f,pop:-1e9}})}
   tiles(paint,b,nx,ny,n){                        // cut a picture or the name into pieces
     const full=document.createElement('canvas');full.width=Math.ceil(b.w*this.D);full.height=Math.ceil(b.h*this.D);
     const g=full.getContext('2d',{willReadFrequently:true});g.scale(this.D,this.D);paint(g);
@@ -176,11 +169,10 @@ class Band{
       t.sy=Math.min(H-10,Math.max(10,t.cy+(rnd()-.5)*H*.35));t.bend=(rnd()-.5)*H*.22;
       for(let k=0;k<t.n;k++)this.carriers.push({t,s,ox:t.n<2?0:((k+.5)/t.n-.5)*t.w*.9,oy:t.draw?(t.n<2?0:(k%2?.5:-.5)*t.h*.8):t.h*.5,
         ex:right?W+40:-40,ey:Math.min(H,Math.max(0,t.cy+(rnd()-.5)*H*.4)),go:1100+rnd()*400})});
-    if(this.h1){const free=this.carriers.slice(-(this.trail.length-1));free.forEach((a,i)=>{a.slot=this.trail[i];a.ex=a.slot.x;a.ey=a.slot.y;a.go=1600})}
     this.items=items;this.t0=performance.now();this.state='build';wake()}
   frame(now){
     const{c,D,W,H}=this;c.setTransform(D,0,0,D,0,0);c.clearRect(0,0,W,H);
-    if(this.state==='done')return this.rest(now);
+    if(this.state==='done')return false;
     if(this.state!=='build'){if(this.scout)this.lead(now);return true}
     const e=now-this.t0;let busy=false,open=0;
     for(const t of this.items){const k=(e-t.t)/t.go;t.k=k;
@@ -194,29 +186,27 @@ class Band{
     for(const a of this.carriers){const t=a.t;if(t.k<=0)continue;
       if(t.k<1){busy=true;ant(c,t.px+a.ox,t.py+a.oy,t.pos[2],a.s,t.pos[3]/3.2+a.ox,this.ink,this.lit);continue}
       const k=(e-t.t-t.go)/a.go;
-      if(k>=1){if(a.slot)ant(c,a.slot.x,a.slot.y,a.slot.a,a.slot.L,1,this.ink,this.lit);continue}
-      busy=true;const[x,y,r,d]=along(t.cx+a.ox,t.cy+a.oy,a.ex,a.ey,a.slot?-H*.15:t.bend*.5,soft(k)),g=a.slot?soft((k-.35)/.65):0,L=a.slot?mix(a.s,a.slot.L,g):a.s;
-      ant(c,x,y,a.slot?mix(r,a.slot.a,soft((k-.6)/.4)):r,L,d/mix(3.2,Math.max(3.2,L/6),g),this.ink,this.lit)}
+      if(k>=1)continue;
+      busy=true;const[x,y,r,d]=along(t.cx+a.ox,t.cy+a.oy,a.ex,a.ey,t.bend*.5,soft(k));ant(c,x,y,r,a.s,d/3.2,this.ink,this.lit)}
     if(this.scout)busy=this.lead(now)||busy;
-    if(!busy)this.finish();return true}
-  lead(now){                                     // the first ant: walks in, calls the rest, grows into the biggest
-    const s=this.scout,e=now-s.t0,{c,W,H}=this,big=this.trail[this.trail.length-1],x0=W*(W>820?.5:.55),y0=H*.45,L=W>820?40:32;
+    if(!busy&&!open)this.finish();return true}
+  lead(now){                                     // the first ant: walks in, calls the rest, leaves last
+    const s=this.scout,e=now-s.t0,{c,W,H}=this,x0=W*(W>820?.5:.55),y0=H*.45,L=W>820?40:32;
     if(e<1500){const[x,y,a,d]=along(W+40,H*.62,x0,y0,-H*.12,soft(e/1500)*.5+e/3000);ant(c,x,y,a,L,d/6,this.ink,this.lit);return true}
     const a0=Math.atan2(y0-(H*.62+y0)/2+H*.12,x0-(W+40+x0)/2);
     if(e<2500||!s.off){const k=(e-1500)/1000;c.lineWidth=2;
       for(let i=0;i<3;i++){const r=k*1.5-i*.28;if(r>0&&r<1){c.strokeStyle=`rgba(255,255,255,${.75*(1-r)})`;c.beginPath();c.arc(x0,y0,L*.7+r*Math.min(W,H)*.42,0,7);c.stroke()}}
       ant(c,x0,y0,a0,L,1,this.ink,this.lit,Math.sin(e/45));if(e>=2500)s.off=now;return true}
-    const k=(now-s.off-1200)/1900;
+    const k=(now-s.off-2300)/1700;
     if(k<=0){ant(c,x0,y0,a0,L,1,this.ink,this.lit,Math.sin(e/90)*.5);return true}
-    if(k>=1){ant(c,big.x,big.y,big.a,big.L,1,this.ink,this.lit);return false}
-    const m=soft(k),turn=big.a+2*Math.PI*(a0<0?-1:0),g=soft((k-.3)/.7);
-    ant(c,mix(x0,big.x,m),mix(y0,big.y,m),mix(a0,Math.abs(turn-a0)<Math.abs(big.a-a0)?turn:big.a,soft(k*2.2)),mix(L,big.L,g),m*Math.hypot(big.x-x0,big.y-y0)/12,this.ink,this.lit);return true}
-  rest(now){let busy=false;for(const s of this.trail){const k=(now-s.pop)/700;let g=1;if(k<1){busy=true;g=1+.45*Math.sin(k*Math.PI)}ant(this.c,s.x,s.y,s.a,s.L*g,k<1?k*14:1,this.ink,this.lit)}return busy}
+    if(k>=1)return false;
+    const[x,y,a,d]=along(x0,y0,W+40,H*.7,H*.1,soft(k)),turn=a0>0?a+2*Math.PI:a;    // turns round on the spot, then goes
+    ant(c,x,y,mix(a0,Math.abs(turn-a0)>Math.PI?turn-2*Math.PI:turn,soft(k*3.5)),L,d/6+k*9,this.ink,this.lit);return true}
   show(){this.el.classList.add('built');for(const t of this.items||[])if(t.el)t.el.style.cssText='';for(const f of this.undo||[])f();this.undo=[]}
-  finish(){if(this.state==='done')return;this.state='done';this.scout=null;this.show();this.size();wake();if(bands.every(b=>b.state==='done'))end()}
+  finish(){if(this.state==='done')return;this.state='done';this.scout=null;this.live=false;this.show();this.cv.width=this.cv.height=0;if(bands.every(b=>b.state==='done'))end()}
 }
 let raf=0;const bands=[...document.querySelectorAll('.band')].map(el=>new Band(el));
-const tick=now=>{raf=0;let more=false;try{for(const b of bands)if(b.live||b.state==='build'||b.state==='done'&&b.h1){const m=b.frame(now);more=m||more}}catch(e){console.error(e);all()}
+const tick=now=>{raf=0;let more=false;try{for(const b of bands)if(b.live||b.state==='build'){const m=b.frame(now);more=m||more}}catch(e){console.error(e);all()}
   skip.hidden=!bands.some(b=>b.scout||b.state==='build'||b.state==='cutting');     // offered only while ants are at work
   if(more)wake()};
 function wake(){if(!raf)raf=requestAnimationFrame(tick)}
@@ -226,7 +216,7 @@ const esc=e=>{if(e.key==='Escape')all()};
 let seen=false;try{seen=sessionStorage.getItem('built')==='1'}catch{}
 const font=Promise.race([document.fonts.load('700 100px "Hanken Grotesk"'),new Promise(r=>setTimeout(r,1500))]).catch(()=>{});
 const top0=bands[0];
-if(calm||seen||!root.classList.contains('wait')){all();font.then(()=>{top0.size();wake()})}
+if(calm||seen||!root.classList.contains('wait')){all()}
 else{
   root.classList.add('on');skip.hidden=false;skip.onclick=all;addEventListener('keydown',esc);
   font.then(()=>{if(top0.state==='done')return;top0.size();top0.live=true;top0.scout={t0:performance.now()+300};wake();
@@ -237,9 +227,7 @@ else{
       for(const b of bands)io.observe(b.el)},2500)})}
 let vw=innerWidth;
 addEventListener('resize',()=>{if(innerWidth===vw)return;vw=innerWidth;      // phones fire this when the address bar moves
-  for(const b of bands){if(b.state==='build'||b.state==='cutting'||b.scout)b.finish();else if(b.h1){b.size();wake()}}});
-top0.el.addEventListener('pointerdown',e=>{if(top0.state!=='done'||calm)return;const x=e.clientX-top0.el.getBoundingClientRect().left,y=e.clientY-top0.el.getBoundingClientRect().top;
-  for(const s of top0.trail)if(Math.hypot(x-s.x,y-s.y)<Math.max(20,s.L*.5)){s.pop=performance.now();wake()}});
+  for(const b of bands){if(b.state==='build'||b.state==='cutting'||b.scout)b.finish()}});
 }
 </script>
 </body></html>

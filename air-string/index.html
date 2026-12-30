@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-dSP0FVWhBwSTqt2GeB5m6Lm4GEUsiy8k8UECjxevtqE=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-welI5OrHVbO8vdyC0c+9L08CVh+y1tarzKWeHIkZSOQ=' 'wasm-unsafe-eval'; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' blob:; worker-src 'self'; media-src 'self' blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Air string</title>
 <meta name="description" content="A musical instrument you play in the air. Your camera tracks both hands and stretches a string between them.">
@@ -92,6 +92,7 @@ function audioOn(){
     out.input=ac.createGain();out.input.connect(out);out.input.connect(rv);rv.connect(wet);wet.connect(out);
   }
   if(ac.state!=='running')ac.resume().catch(()=>{});
+  warm();
 }
 function noteBuf(m){
   if(bufs[m])return bufs[m];
@@ -106,6 +107,9 @@ function noteBuf(m){
   for(let i=0;i<len;i++)pk=Math.max(pk,Math.abs(d[i]));
   for(let i=0;i<len;i++)d[i]*=.9/pk*Math.min(1,(len-i)/2000);
   return bufs[m]=b;
+}
+function warm(){                               // make the notes ahead of time, so the first pluck of each one is instant
+  const m=notes.find(n=>!bufs[n]);if(ac&&m){noteBuf(m);setTimeout(warm,15)}
 }
 function sound(m,vel,pan){
   if(!ac||ac.state!=='running')return;
@@ -157,6 +161,16 @@ function log(a,b,color){
 }
 
 /* ---------- gestures ---------- */
+const tip=(h,p)=>h.pin?mid(p[4],p[8]):p[8];      // where the string is tied to a hand
+// Tracking results arrive a little after the picture they came from, and less often than the screen redraws.
+// Between results each hand keeps moving at its last speed, so the drawing stays on the hand.
+function glide(t){
+  for(const h of hands){
+    const s=h.v&&mode==='cam'&&t-h.t<200?clamp(t-h.t,0,70)*.00085:0;
+    h.see=s?h.lm.map((p,i)=>({x:p.x+clamp(h.v[i].x*s,-60,60),y:p.y+clamp(h.v[i].y*s,-60,60)})):h.lm;
+  }
+  if(str){str.a=tip(str.ha,str.ha.see||str.ha.lm);str.b=tip(str.hb,str.hb.see||str.hb.lm)}
+}
 let hands=[];   // two slots kept by position, because left/right labels can swap between frames
 const threshold=()=>3000-24*$('sens').value;
 function feed(list,t){
@@ -173,17 +187,18 @@ function feed(list,t){
     }else h.speed=0;
     const was=h.pin;h.pin=gap/palm<(was?.5:.33);
     if(h.pin){h.pinT=t;if(!was&&mode==='cam')log(`fingers touch, gap ${(gap/F.w).toFixed(2)}`,'pinch')}
-    const k=clamp(.45+dist(lm[8],h.lm[8])/60,.45,1);
+    const k=clamp(.35+dist(lm[8],h.lm[8])/22,.35,1);   // steady when still, no smoothing lag when moving
     h.lm=lm.map((p,i)=>({x:h.lm[i].x+(p.x-h.lm[i].x)*k,y:h.lm[i].y+(p.y-h.lm[i].y)*k}));
-    h.raw=lm;h.t=t;next.push(h);
+    if(h.raw){const q=clamp(dt/.05,.3,.7);h.v=h.lm.map((p,i)=>{const o=h.old[i],w=h.v?.[i]||{x:0,y:0};return{x:w.x+((p.x-o.x)/dt-w.x)*q,y:w.y+((p.y-o.y)/dt-w.y)*q}})}
+    h.old=h.lm;h.raw=lm;h.t=t;next.push(h);
   }
   hands=next.concat(pool).slice(0,2);          // a hand lost for a few frames keeps its place
   const live=hands.length===2,held=hands.some(h=>t-h.pinT<450);
   if(live&&held){
-    const [a,b]=[...hands].sort((p,q)=>p.lm[9].x-q.lm[9].x),end=h=>h.pin?mid(h.lm[4],h.lm[8]):h.lm[8];
-    const A=end(a),C=end(b),len=dist(A,C)/F.w;
+    const [a,b]=[...hands].sort((p,q)=>p.lm[9].x-q.lm[9].x);
+    const A=tip(a,a.lm),C=tip(b,b.lm),len=dist(A,C)/F.w;
     if(!str){Y.fill(0);V.fill(0);noteI=-1;str={};burst(30,A,C);if(mode==='cam')log('string tied','length '+len.toFixed(2))}
-    str.a=A;str.b=C;
+    str.a=A;str.b=C;str.ha=a;str.hb=b;
     // a flick moves the string end, so the note is the one held just before the flick
     if(hands.every(h=>h.speed<threshold()*.6)||noteI<0)pickNote(len);
     str.len=len;
@@ -239,7 +254,7 @@ addEventListener('keydown',e=>{
 
 /* ---------- drawing ---------- */
 function drawHand(h,v){
-  const q=h.lm.map(p=>[v.x+p.x*v.s,v.y+p.y*v.s]);
+  const q=(h.see||h.lm).map(p=>[v.x+p.x*v.s,v.y+p.y*v.s]);
   ctx.strokeStyle='#ff3226';ctx.lineWidth=2.2;ctx.beginPath();
   for(const [a,b] of LINKS){ctx.moveTo(...q[a]);ctx.lineTo(...q[b])}ctx.stroke();
   ctx.fillStyle='#8dff4a';for(const p of q){ctx.beginPath();ctx.arc(p[0],p[1],4.6,0,7);ctx.fill()}
@@ -261,41 +276,54 @@ function drawString(v,t){
 }
 function drawSparks(v){
   ctx.save();ctx.globalCompositeOperation='lighter';ctx.strokeStyle='#fff';ctx.lineWidth=1.6;
-  for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.28;p.vx*=.98;p.l-=p.d;ctx.globalAlpha=Math.max(0,p.l);const x=v.x+p.x*v.s,y=v.y+p.y*v.s;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x-p.vx*.8,y-Math.max(3,Math.abs(p.vy)*1.2));ctx.stroke()}
+  const lots=[[],[],[],[]];
+  for(const p of sparks){p.x+=p.vx;p.y+=p.vy;p.vy+=.28;p.vx*=.98;p.l-=p.d;if(p.l>0)lots[Math.min(3,p.l*4|0)].push(p)}
+  lots.forEach((lot,i)=>{                       // one stroke per brightness level, not one per spark
+    if(!lot.length)return;ctx.globalAlpha=(i+.7)/4;ctx.beginPath();
+    for(const p of lot){const x=v.x+p.x*v.s,y=v.y+p.y*v.s;ctx.moveTo(x,y);ctx.lineTo(x-p.vx*.8,y-Math.max(3,Math.abs(p.vy)*1.2))}
+    ctx.stroke();
+  });
   sparks=sparks.filter(p=>p.l>0&&p.y<F.h+20);ctx.restore();
 }
 
 /* ---------- main loop ---------- */
-let marker=null,lastV=-1,frames=0,fpsT=0,tipT=0,acc=0,prev=0;
-function track(t){
-  if(vid.readyState<2||vid.currentTime===lastV)return;lastV=vid.currentTime;
+let tracker=null,busy=false,seen=-1,frames=0,delay=0,fpsT=0,tipT=0,acc=0,prev=0;
+const broke=e=>{console.error(e);tracker?.end();tracker=null;busy=false;if(mode==='cam')quit('Hand tracking stopped on this device. You can still play by touch.')};
+async function track(t){                       // send the newest picture whenever the tracker is free
+  if(busy||!tracker||mode!=='cam'||vid.readyState<2||vid.currentTime===seen)return;
+  seen=vid.currentTime;busy=true;
   if(vid.videoWidth)setFrame(vid.videoWidth,vid.videoHeight);
-  let r;try{r=marker.detectForVideo(vid,t)}catch(e){console.error(e);quit('Hand tracking stopped on this device. You can still play by touch.');return}
-  frames++;
-  feed(r.landmarks.map(l=>l.map(p=>({x:(1-p.x)*F.w,y:p.y*F.h}))),t);
+  try{await tracker.send(t)}catch(e){broke(e)}
+}
+function result(list,t){
+  busy=false;if(mode!=='cam')return;
+  const now=performance.now();frames++;delay+=(now-t-delay)*.15;
+  feed(list.map(l=>l.map(p=>({x:(1-p.x)*F.w,y:p.y*F.h}))),t);
   if(str&&t-tipT>1600){tipT=t;const p=hands[0].lm[8];log(`index tip ${(p.x/F.w).toFixed(3)}, ${(p.y/F.h).toFixed(3)}`,'length '+str.len.toFixed(2),'#8b8f99')}
+  track(now);
 }
 function hint(){
   const n=hands.length;
   return mode==='touch'?(played<3?'Swipe across the string. Drag a hand to change the note.':'')
-    :!marker?'':n<2?(n?'Show your other hand too':'Hold both hands up to the camera')
+    :!tracker?'':n<2?(n?'Show your other hand too':'Hold both hands up to the camera')
     :!str?'Touch thumb and index finger together on one hand':played<4?'Flick a finger to play':'';
 }
 function loop(t){
   requestAnimationFrame(loop);
-  if(mode==='cam'){if(marker)track(t)}else{drawnHands(t);frames++}
+  if(mode==='cam')track(t);else{drawnHands(t);frames++}
+  glide(t);
   acc=Math.min(50,acc+t-prev);prev=t;while(acc>=16){acc-=16;stepString()}
   ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,cw,ch);const v=view();
   
   hands.forEach(h=>drawHand(h,v));if(str)drawString(v,t);drawSparks(v);
-  if(t-fpsT>500){$('fps').textContent=Math.round(frames*1000/(t-fpsT))+' fps';frames=0;fpsT=t;
+  if(t-fpsT>500){$('fps').textContent=Math.round(frames*1000/(t-fpsT))+' fps'+(mode==='cam'?`  ${Math.round(delay)} ms`:'');frames=0;fpsT=t;
     $('stats').textContent=`hands ${hands.length}   points ${hands.length*21}   strings ${str?1:0}   notes ${played}`;$('stats').style.whiteSpace='pre';
     const h=hint();if($('hint').textContent!==h)$('hint').textContent=h;$('hint').hidden=!h}
 }
 
 /* ---------- starting and stopping ---------- */
 const say=(m,bad)=>{$('msg').textContent=m;$('msg').className=bad?'bad':''};
-function enter(m){mode=m;hands=[];str=null;sparks=[];ends=null;played=0;$('rows').replaceChildren();B.classList.toggle('intro',m==='demo');$('stage').classList.toggle('cam',m==='cam');size()}
+function enter(m){mode=m;busy=false;seen=-1;delay=0;hands=[];str=null;sparks=[];ends=null;played=0;$('rows').replaceChildren();B.classList.toggle('intro',m==='demo');$('stage').classList.toggle('cam',m==='cam');size()}
 function quit(m){vid.srcObject?.getTracks().forEach(x=>x.stop());vid.srcObject=null;enter('demo');$('cam').disabled=false;say(m||'Video is processed on this device and is never sent or saved.',!!m)}
 async function bytes(url,tick){
   const r=await fetch(url);if(!r.ok)throw Error(url+' '+r.status);
@@ -304,18 +332,42 @@ async function bytes(url,tick){
   for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);n+=value.length;tick(value.length)}
   const o=new Uint8Array(n);let i=0;for(const p of parts){o.set(p,i);i+=p.length}return o;
 }
+const url=p=>new URL(p,document.baseURI).href;
+const SMALL=720;                               // the tracker works from a small picture, so there is no use copying a big one
+function offThread(files){
+  return new Promise((ok,no)=>{
+    if(typeof OffscreenCanvas==='undefined'||!self.createImageBitmap)throw Error('no worker drawing');
+    const w=new Worker(url('v/tracker.js'));let on=false;
+    const fail=e=>{if(on)broke(e);else{w.terminate();no(e)}};
+    w.onerror=e=>fail(Error(e.message||'worker'));
+    w.onmessage=({data:d})=>{
+      if(d.error)fail(Error(d.error));
+      else if(d.ready){on=true;ok({end:()=>w.terminate(),async send(t){
+        const k=Math.min(1,SMALL/Math.max(vid.videoWidth,vid.videoHeight));
+        const frame=await createImageBitmap(vid,{resizeWidth:Math.round(vid.videoWidth*k),resizeHeight:Math.round(vid.videoHeight*k)});
+        w.postMessage({frame,t},[frame]);
+      }})}
+      else result(d.hands,d.t);
+    };
+    w.postMessage(files);
+  });
+}
+async function onPage(files){                  // older browsers: same tracking, on the page itself
+  self.exports={};
+  await new Promise((ok,no)=>{const e=document.createElement('script');e.src=url('v/vision_bundle.js');e.onload=ok;e.onerror=no;document.head.append(e)});
+  const file=url('v/vision_wasm_internal.wasm');let m;
+  for(const delegate of ['GPU','CPU'])try{m=await self.exports.HandLandmarker.createFromOptions({wasmLoaderPath:url('v/vision_wasm_internal.js'),wasmBinaryPath:file},{baseOptions:{modelAssetBuffer:files.model.slice(),delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minTrackingConfidence:.5});break}catch(e){console.warn('tracker',delegate,e)}
+  if(!m)throw Error('tracker');
+  return{end(){},async send(t){const r=m.detectForVideo(vid,t).landmarks;setTimeout(()=>result(r,t))}};
+}
 async function loadTracker(){
-  if(marker)return;
+  if(tracker)return;
   let got=0;const tick=n=>{got+=n;say(`Loading hand tracking, ${(got/1e6).toFixed(0)} of 25 MB`)};
-  const url=p=>new URL(p,document.baseURI).href;
-  const [lib,packed,wasm]=await Promise.all([import(url('v/vision_bundle.mjs')),bytes('v/hand_landmarker.json',tick),bytes('v/vision_wasm_internal.wasm',tick)]);
+  const [packed,wasm]=await Promise.all([bytes('v/hand_landmarker.json',tick),bytes('v/vision_wasm_internal.wasm',tick)]);
   say('Starting hand tracking');
-  const model=Uint8Array.from(atob(JSON.parse(new TextDecoder().decode(packed)).data),c=>c.charCodeAt(0));   // stored as text, because the host only serves known file types
-  const bin=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));
-  const make=(delegate,wasmBinaryPath)=>lib.HandLandmarker.createFromOptions({wasmLoaderPath:url('v/vision_wasm_internal.js'),wasmBinaryPath},{baseOptions:{modelAssetBuffer:model.slice(),delegate},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minTrackingConfidence:.5});
-  const file=url('v/vision_wasm_internal.wasm');
-  for(const a of [['GPU',bin],['GPU',file],['CPU',file]])try{marker=await make(...a);break}catch(e){console.warn('tracker',a[0],e)}
-  URL.revokeObjectURL(bin);if(!marker)throw Error('tracker');
+  const model=Uint8Array.from(atob(JSON.parse(new TextDecoder().decode(packed)).data),c=>c.charCodeAt(0));
+  const files={model,wasm};
+  try{tracker=await offThread(files)}catch(e){console.warn('tracking on the page instead',e);tracker=await onPage(files)}
 }
 $('cam').onclick=async()=>{
   audioOn();$('cam').disabled=true;say('Asking for the camera');
@@ -332,7 +384,7 @@ $('cam').onclick=async()=>{
 };
 $('touch').onclick=()=>{audioOn();enter('touch');$('stage').focus({preventScroll:true})};
 $('stop').onclick=()=>quit();
-$('scale').onchange=setScale;
+$('scale').onchange=()=>{setScale();warm()};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode!=='demo'){audioOn();if(mode==='cam')vid.play().catch(()=>{})}});
 addEventListener('resize',()=>{size();ends=null});
 setScale();size();requestAnimationFrame(loop);

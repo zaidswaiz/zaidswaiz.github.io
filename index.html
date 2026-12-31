@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-q715zpPPNFWXli4p2bJZ5UQs6oys+jm+fow02ObYl/s=' 'sha256-FD5JkOgGrLi1TLzCGtc7I26bqtfTGY82IZibXOafGuI='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-q715zpPPNFWXli4p2bJZ5UQs6oys+jm+fow02ObYl/s=' 'sha256-U8Sqa3ybRjyqs5fjXsgqo4ilW88ZIWVUwah9HTUa8jI='; style-src 'self'; img-src 'self' data:; media-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Zaid Waizzada</title>
 <meta name="description" content="Zaid Waizzada, applied math and computer science student. Projects where hardware meets software, including Air string and Lanwatch.">
@@ -35,11 +35,11 @@
   </div>
 </div></article>
 <article class="band silver" id="lanwatch"><div class="in">
-  <a class="pic" href="work/lanwatch/" aria-label="How Lanwatch works"><img src="images/lanwatch.jpg" width="1200" height="750" loading="lazy" alt="A Lanwatch alert: a device reached 3 new admin services within an hour, with the addresses and the probability"></a>
+  <a class="pic" href="work/lanwatch/" aria-label="How Lanwatch works"><picture><source media="(max-width:600px)" srcset="images/lanwatch-dashboard-phone.jpg" width="860" height="538"><img src="images/lanwatch-dashboard.jpg" width="1664" height="1040" loading="lazy" alt="The Lanwatch dashboard: three alerts to review, above a timeline of alerts, connections and DNS lookups over two days"></picture></a>
   <div>
    <h2>Lanwatch</h2>
    <p>A self-hosted network traffic analyzer for home labs. It learns what is normal on a network, then sends an alert for port scans, lateral movement and DNS tunnels.</p>
-   <p>Three statistical models do the detecting. It's written in Python with no dependencies.</p>
+   <p>Three statistical models do the detecting, and the dashboard explains each alert in plain words. It's written in Python with no dependencies.</p>
    <div class="go"><a class="btn" href="work/lanwatch/">How it works</a><a class="src" href="https://github.com/zaidswaiz/lanwatch">View the code</a></div>
   </div>
 </div></article>
@@ -113,7 +113,7 @@ class Band{
     for(const img of this.box.querySelectorAll('img')){img.loading='eager';
       const ok=await Promise.race([img.decode().then(()=>1,()=>0),new Promise(r=>setTimeout(r,2500,0))]);
       if(this.state==='done')return[];
-      const pic=img.parentElement;
+      const pic=img.closest('.pic');
       if(ok){this.size();const b=this.at(img.getBoundingClientRect());
         items.push(...this.tiles(g=>{g.beginPath();g.roundRect?g.roundRect(0,0,b.w,b.h,10):g.rect(0,0,b.w,b.h);g.clip();g.drawImage(img,0,0,b.w,b.h)},b,small?4:5,small?3:4,small?2:3))}
       else items.push({el:pic,n:8})}

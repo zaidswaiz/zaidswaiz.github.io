@@ -138,7 +138,7 @@ function draw() {
   cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, W, H)
   const { F, A, size } = shapes(), cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), k = Math.min(W / 1.95, H / 1.45) / size
   // Turn, tilt, then a gentle perspective. Depth grows away from the viewer.
-  const P = ([x, y, z]) => { const a = -x * sy + y * cy, f = -x * cy - y * sy, up = z * ct + f * st, dep = f * ct - z * st, s = k / (1 + dep / size * .18); return [W / 2 + a * s, H * .5 - up * s, dep] }
+  const P = ([x, y, z]) => { const a = -x * sy + y * cy, f = -x * cy - y * sy, up = z * ct + f * st, dep = f * ct - z * st, s = k / (1 + dep / size * .18); return [W / 2 + a * s, H * .55 - up * s, dep] }
   const faces = F.map(f => {
     const q = f.v.map(P), [a, b, c] = f.v, u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i])
     const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1

@@ -3,8 +3,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Augustus learns to fly, by Zaid Waizzada</title>
-<meta name="claude:search" content="An interactive flapping-wing simulator for designing a robotic bird. Sliders change the wings, flap rate, twist and airspeed, and the page shows lift, thrust and power with an animated 3D bird.">
-<meta name="description" content="A flapping-wing simulator for designing a robotic bird. Change the wings and see the lift, thrust and power.">
+<meta name="description" content="A simulated parrot that teaches itself to fly through gaps in gusty wind. Watch the first try, then the trained bird.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Augustus learns to fly, by Zaid Waizzada">
@@ -18,10 +17,26 @@
 <body class="page" id="top">
 <header class="band"><div class="in"><nav><a href="../../">Zaid Waizzada</a><span><a href="../../#air-string">Projects</a><a href="../../#about">About</a></span></nav>
  <h1>Augustus learns to fly</h1>
- <p class="lead">A simulated bird that will teach itself to fly, before I build the real one.</p>
- <p class="status">Ongoing project. The wings came first. Change them below and see what they can lift.</p></div></header>
+ <p class="lead">A simulated parrot that teaches itself to fly, before I build the real one.</p>
+ <p class="status">Ongoing project</p></div></header>
 <main>
-<section class="band dark sim"><div class="in">
+<section class="band dark fly"><div class="in">
+ <div class="skybox"><canvas id="sky" role="img" aria-label="Augustus, a green parrot with a maroon belly, flying toward red walls with a gap in each"></canvas></div>
+ <form id="pilot" aria-label="Flight settings">
+  <fieldset><legend>How much practice?</legend><div id="who"></div></fieldset>
+  <label class="wind" for="wind">Wind gusts<output id="wind-o" for="wind"></output><input id="wind" type="range" min="0" max="2.5" step="0.1" value="1.2"></label>
+  <div class="acts"><button id="fly" type="button">Pause</button><button id="new" type="button">New course</button></div>
+ </form>
+ <p class="note" id="say2" role="status"></p>
+ <dl class="out three-up"><div><dt>Gaps cleared</dt><dd id="o-gaps"></dd></div><div><dt>Speed</dt><dd id="o-v"></dd></div><div><dt>Average power</dt><dd id="o-w"></dd></div></dl>
+</div></section>
+<section class="band silver"><div class="in"><h2>How the learning works</h2><div><p>Nobody tells Augustus how to fly. Twenty-five times a second, a small neural network reads the bird's speed, tilt, height and the next two gaps, then sets how fast and how wide to flap, how much to twist the wings, and where to hold the tail. Moves that earn points become more likely.</p>
+ <table class="pay"><thead><tr><th>What happens</th><th>Points</th></tr></thead><tbody><tr><td>Get through a gap</td><td>+1</td></tr><tr><td>Stay in the air for a second</td><td>+0.5</td></tr><tr><td>Hold the height of the next gap for a second</td><td>up to +0.75</td></tr><tr><td>Use 10 watts for a second</td><td>−0.4</td></tr><tr><td>Crash</td><td>−3</td></tr></tbody></table></div></div></section>
+<section class="band silver tight"><div class="in"><h2>Did it work?</h2><div><p>After 20 simulated hours, Augustus finished 96% of 200 courses it had never seen. To see whether learning was worth it, I compared it with a simple autopilot that follows rules, tuned on the same kind of course.</p>
+ <div class="scroll"><table><thead><tr><th>200 new courses</th><th>Augustus</th><th>Autopilot</th></tr></thead><tbody id="grades"></tbody></table></div>
+ <p class="small">In normal gusts the two are about equally reliable, and the autopilot flies faster. What Augustus learned is to do it with about a fifth less energy, and to cope a little better when the wind is stronger than anything it practiced in.</p><figure><h3>Gaps cleared, out of 12, as practice adds up</h3><svg id="learn" class="plot" role="img" aria-label="Gaps cleared against hours of practice"></svg></figure></div></div></section>
+<section class="band dark sim" id="wings"><div class="in">
+ <div class="intro"><h2>The wings</h2><p>Before any flying, the wings had to work. Change them and see what they can lift.</p></div>
  <div class="stage"><canvas id="bird" role="img" aria-label="A bird flapping both wings, with arrows showing the force along each wing. Drag to turn it."></canvas>
   <p class="key"><span><i class="arrow"></i>Force on the wing</span><span><i class="stall"></i>Stalled part of the wing</span></p>
   <div class="stagebar"><button id="play" type="button">Pause</button><span id="slow"></span></div></div>
@@ -36,19 +51,22 @@
 <section class="band silver"><div class="in wide"><h2>Inside one beat</h2><div class="charts">
  <figure><h3>Force from both wings, in newtons</h3><svg id="beat" class="plot" role="img"></svg><figcaption>Most of the lift and thrust arrive on the way down. Touch or point at a chart to read it.</figcaption></figure>
  <figure><h3>Average thrust as the wings beat faster, in newtons</h3><svg id="sweep" class="plot" role="img"></svg><figcaption>Everything else stays as set above. Below zero, the wings drag more than they push.</figcaption></figure></div></div></section>
-<section class="band dark"><div class="in"><h2>How it works</h2><div><p>Each wing is cut into 16 strips. Every strip meets the air at its own speed and angle, because the tip moves much faster than the root. Adding up the strips 160 times a beat gives the lift, thrust and power.</p></div>
+<section class="band dark"><div class="in"><h2>How the wings work</h2><div><p>Each wing is cut into 16 strips. Every strip meets the air at its own speed and angle, because the tip moves much faster than the root. Adding up the strips 160 times a beat gives the lift, thrust and power.</p></div>
  <div class="three"><div><h3>Airflow</h3><p>Thin-airfoil theory gives the force on each strip, including the pull at the leading edge that turns flapping into thrust.</p></div><div><h3>Wake</h3><p>The air a wing has already disturbed changes what it feels next. The model includes the swirl left behind each strip and the vortices along the whole wing.</p></div><div><h3>Stall</h3><p>At steep angles the flow breaks away. The strip then acts like a flat plate and loses its leading-edge pull.</p></div></div></div></section>
 <section class="band silver"><div class="in"><h2>Checked against a real wing</h2><div><p>In 2008, Alexandra Techet published measurements of a rigid flapping foil in a water tunnel. The model repeats the same motion, and its airflow was not tuned to match.</p>
  <div class="scroll"><table><thead><tr><th>Flapping</th><th>Angle</th><th>Measure</th><th>Measured</th><th>Model</th></tr></thead><tbody id="bench"></tbody></table></div>
  <p class="small">Flapping is the Strouhal number: how far the wing swings in a second, compared with the airspeed. Angle is the steepest the foil meets the water, and thrust is the thrust coefficient. Birds usually cruise between 0.2 and 0.4. The model does well on efficiency but falls short on thrust when the flapping gets violent, so I trust it for cruising and not for takeoff.</p>
  <p class="small">The paper doesn’t give the gap between the pivot and the foil. The model uses 25.6 cm, read from a hard-to-make-out drawing in an MIT thesis on a similar foil, so it may be off. With a 5 cm gap, the strongest case falls from <span id="b-hi"></span> to <span id="b-lo"></span>. <a href="https://cob.silverchair.com/jeb/article-split/211/2/274/17691/Propulsive-performance-of-biologically-inspired">Read the paper</a></p></div></div></section>
-<section class="band dark"><div class="in"><h2>What it leaves out</h2><div><p>The wings here are stiff, and real ones bend. There is no body or tail yet, so the thrust shown still has to overcome the drag of everything else. The power is what the air takes, before losses in the motor and gears.</p></div></div></section>
+<section class="band dark"><div class="in"><h2>What it leaves out</h2><div><p>Augustus flies in a straight line, seen from the side, with no turning or rolling yet. The wings are stiff and weightless, and real ones bend and shake the body. Augustus also knows its exact speed and height, which a real bird’s sensors never do. Power is what the air takes, before losses in the motor and gears.</p></div></div></section>
 <section class="band silver" id="progress"><div class="in"><h2>Progress so far</h2><ol class="line">
  <li><p>Built two flapping wings and checked them against real measurements.</p></li>
  <li><p>Named the bird Augustus.</p></li>
- <li class="next"><p>Next: a body, a tail and the first flying lessons.</p></li>
+ <li><p>Redrew Augustus as a large parrot, in the colors of a maroon-bellied conure.</p></li>
+ <li><p>Added a body, a tail and gravity.</p></li>
+ <li><p>Taught Augustus to fly through gaps in gusty wind.</p></li>
+ <li class="next"><p>Next: turning, and landing on a perch.</p></li>
 </ol></div></section>
 </main>
 <footer class="band"><div class="in"><a href="../air-string/">Next project: Air string</a><a href="../../#contact">Get in touch</a></div></footer>
-<script type="module" src="app.js"></script>
+<script type="module" src="flight.js"></script><script type="module" src="app.js"></script>
 </body></html>

@@ -20,9 +20,9 @@ A self-hosted network traffic analyzer for home labs. It learns what is normal, 
 
 ### Augustus learns to fly (ongoing)
 
-A simulated bird that will teach itself to fly, before the real one is built. The wings came first: change them and see the lift, thrust and power. The physics is checked against theory and published measurements.
+A simulated parrot that teaches itself to fly, before the real one is built. It learns by trial and error to get through gaps in gusty wind. The wing physics is checked against theory and published measurements.
 
-[Try it](https://zaidswaiz.github.io/work/augustus/) · [Code](work/augustus/) · Tests: `node --test work/augustus/wing.test.js`
+[Try it](https://zaidswaiz.github.io/work/augustus/) · [Code](work/augustus/) · Tests: `node --test work/augustus/*.test.js` · Train a new brain (about 8 minutes on 4 cores): `node work/augustus/train/train.js --out run.json`
 
 ## Run it locally
 

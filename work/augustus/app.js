@@ -1,5 +1,7 @@
 import { simulate } from './wing.js'
 import { cases, techet } from './benchmark.js'
+import { plot, num, ink, red } from './plot.js'
+import { parrot, paint, camera } from './parrot.js'
 const $ = id => document.getElementById(id), deg = Math.PI / 180, G = 9.81
 
 const fields = [
@@ -60,35 +62,6 @@ $('best').onclick = () => {
 }
 
 // ---- Charts ----
-const ink = '#121214', red = '#c3161c'
-const tick_ = (v, s) => v.toFixed(s < 1 ? Math.ceil(-Math.log10(s) - 1e-9) : 0).replace('-', '−')
-function ticks(lo, hi) {
-  const raw = (hi - lo) / 4, m = 10 ** Math.floor(Math.log10(raw)), s = [1, 2, 5, 10].find(k => k * m >= raw) * m, t = []
-  for (let v = Math.ceil(lo / s) * s; v <= hi + 1e-9; v += s) t.push([+v.toFixed(6), tick_(+v.toFixed(6), s)]); return t
-}
-const num = v => (Math.abs(v) < .005 ? 0 : v).toFixed(Math.abs(v) >= 10 ? 0 : Math.abs(v) >= 1 ? 1 : 2).replace('-', '−')
-function plot(svg, x, series, { fmtX, marks, mark, read }) {
-  const W = svg.clientWidth || 500, H = 280, l = 46, r = 62, t = 14, b = 34
-  const all = series.flatMap(s => s.y).concat(0); let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad
-  const X = v => l + (v - x[0]) / (x.at(-1) - x[0]) * (W - l - r), Y = v => t + (hi - v) / (hi - lo) * (H - t - b)
-  let ends = series.map(s => ({ s, y: Y(s.y.at(-1)) })).sort((a, b) => a.y - b.y)
-  if (ends[1] && ends[1].y - ends[0].y < 20) { const m = (ends[0].y + ends[1].y) / 2; ends[0].y = m - 10; ends[1].y = m + 10 }
-  svg.innerHTML = ticks(lo, hi).map(([v, s]) => `<line x1="${l}" x2="${W - r}" y1="${Y(v)}" y2="${Y(v)}" stroke="${ink}" stroke-opacity="${v ? .15 : .7}"/><text x="${l - 8}" y="${Y(v) + 5}" text-anchor="end" fill="${ink}">${s}</text>`).join('')
-    + marks.map(([v, s]) => `<text x="${X(v)}" y="${H - 8}" text-anchor="middle" fill="${ink}">${s}</text>`).join('')
-    + series.map(s => `<path d="M${x.map((v, i) => X(v).toFixed(1) + ' ' + Y(s.y[i]).toFixed(1)).join('L')}" fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round"/>`).join('')
-    + ends.map(e => `<text x="${W - r + 8}" y="${e.y + 5}" font-weight="700" fill="${ink}">${e.s.n}</text>`).join('')
-    + (mark ? `<circle cx="${X(mark[0])}" cy="${Y(mark[1])}" r="6" fill="${red}" stroke="#d6dade" stroke-width="2"/>` : '')
-    + `<g class="hover"></g>`
-  const h = svg.querySelector('.hover')
-  svg.onpointermove = e => {
-    const px = e.clientX - svg.getBoundingClientRect().left, v = x[0] + (px - l) / (W - l - r) * (x.at(-1) - x[0])
-    let i = 0; x.forEach((q, j) => { if (Math.abs(q - v) < Math.abs(x[i] - v)) i = j })
-    const label = read(i), w = label.length * 7.4 + 16, tx = Math.min(Math.max(X(x[i]) - w / 2, 0), W - w)
-    h.innerHTML = `<line x1="${X(x[i])}" x2="${X(x[i])}" y1="${t}" y2="${H - b}" stroke="${ink}"/>` + series.map(s => `<circle cx="${X(x[i])}" cy="${Y(s.y[i])}" r="5" fill="${s.c}" stroke="#d6dade" stroke-width="2"/>`).join('')
-      + `<rect x="${tx}" y="0" width="${w}" height="26" rx="5" fill="${ink}"/><text x="${tx + w / 2}" y="18" text-anchor="middle" fill="#fff">${label}</text>`
-  }
-  svg.onpointerleave = () => h.innerHTML = ''
-}
 function charts() {
   const lift = run.lift.map(v => v * 2), th = run.thrust.map(v => v * 2)
   plot($('beat'), run.t, [{ n: 'Lift', c: ink, y: lift }, { n: 'Thrust', c: red, y: th }], { marks: [[.25, 'Wings going down'], [.75, 'Going up']], read: i => `Lift ${num(lift[i])} N, thrust ${num(th[i])} N` })
@@ -101,59 +74,20 @@ function charts() {
 // ---- The bird ----
 const cv = $('bird'), cx = cv.getContext('2d')
 let yaw = .48, tilt = .32, phase = .12, playing = !matchMedia('(prefers-reduced-motion: reduce)').matches
-function shapes() {
-  const p = run.params, g = run.geometry, k = Math.floor(phase * p.steps) % p.steps, row = run.strips[k], a = 2 * Math.PI * phase
-  const fl = p.flap * Math.cos(a), b = p.halfSpan, F = [], A = []
-  const body = Math.min(b * .8, .42), fat = body * .13
-  // Wings. Corner points along the span, sharing edges so that the twist stays smooth.
-  const pt = (r, e) => {
-    const s = r / b, c = p.chordRoot + (p.chordTip - p.chordRoot) * s, round = Math.sqrt(Math.max(0, 1 - Math.max(0, (s - .8) / .2) ** 2)) * .75 + .25
-    const th = p.angle + p.twist * s * Math.cos(a + Math.PI / 2), x = (e ? -.75 * round : .25 * (.4 + .6 * round)) * c
-    const X = x * Math.cos(th), Z = x * Math.sin(th)
-    return [X, r * Math.cos(fl) - Z * Math.sin(fl), r * Math.sin(fl) + Z * Math.cos(fl)]
-  }
-  for (const side of [1, -1]) {
-    const m = q => [q[0], q[1] * side, q[2] + fat * .35]
-    for (let i = 0; i < p.strips; i++) {
-      const r0 = g.edge[i], r1 = g.edge[i + 1], off = 1 - row[i].on
-      F.push({ v: [pt(r0, 0), pt(r1, 0), pt(r1, 1), pt(r0, 1)].map(m), c: [214 + 10 * off, 219 - 167 * off, 225 - 167 * off] })
-      if (i % 2) {
-        const o = m(pt(g.y[i], 0)), s = row[i], len = b * .95 / peak
-        A.push([o, [o[0] + s.fx * len, o[1] - s.fz * Math.sin(fl) * len * side, o[2] + s.fz * Math.cos(fl) * len]])
-      }
-    }
-  }
-  // Body: rings along a spindle, then a tail fan and a beak.
-  const prof = [[-.55, .12], [-.35, .55], [-.1, .95], [.12, 1], [.3, .72], [.38, .62], [.48, .66], [.56, .42], [.6, .16], [.7, .02]], N = 12
-  for (let i = 0; i < prof.length - 1; i++) for (let j = 0; j < N; j++) {
-    const q = (n, jj) => { const t = jj / N * 2 * Math.PI, [x, r] = prof[n]; return [x * body, r * fat * Math.cos(t), r * fat * Math.sin(t) + (x > .3 ? fat * .35 : 0)] }
-    F.push({ v: [q(i, j), q(i + 1, j), q(i + 1, j + 1), q(i, j + 1)], c: i > 6 ? [224, 52, 58] : [150, 156, 166] })
-  }
-  for (let j = -3; j < 3; j++) { const e = n => [-.95 * body - Math.cos(n / 3) * .05 * body, n / 3 * .2 * body, 0]; F.push({ v: [[-.45 * body, 0, 0], e(j), e(j + 1)], c: [190, 196, 204] }) }
-  return { F, A, size: b }
-}
 function draw() {
   const W = cv.clientWidth, H = cv.clientHeight, d = Math.min(devicePixelRatio || 1, 2)
   if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d) }
   cx.setTransform(d, 0, 0, d, 0, 0); cx.clearRect(0, 0, W, H)
-  const { F, A, size } = shapes(), cy = Math.cos(yaw), sy = Math.sin(yaw), ct = Math.cos(tilt), st = Math.sin(tilt), k = Math.min(W / 1.95, H / 1.45) / size
-  // Turn, tilt, then a gentle perspective. Depth grows away from the viewer.
-  const P = ([x, y, z]) => { const a = -x * sy + y * cy, f = -x * cy - y * sy, up = z * ct + f * st, dep = f * ct - z * st, s = k / (1 + dep / size * .18); return [W / 2 + a * s, H * .55 - up * s, dep] }
-  const faces = F.map(f => {
-    const q = f.v.map(P), [a, b, c] = f.v, u = b.map((v, i) => v - a[i]), w = c.map((v, i) => v - a[i])
-    const n = [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]], l = Math.hypot(...n) || 1
-    return { q, c: f.c, z: q.reduce((s, v) => s + v[2], 0) / q.length, s: .5 + .5 * Math.abs((n[0] * .35 + n[1] * .25 + n[2] * .9) / l) }
-  }).sort((a, b) => b.z - a.z)
-  for (const f of faces) {
-    cx.beginPath(); f.q.forEach((q, i) => i ? cx.lineTo(q[0], q[1]) : cx.moveTo(q[0], q[1])); cx.closePath()
-    cx.fillStyle = cx.strokeStyle = `rgb(${f.c.map(v => Math.round(v * f.s))})`; cx.lineWidth = .7; cx.fill(); cx.stroke()
-  }
+  const p = run.params, g = run.geometry, b = p.halfSpan, row = run.strips[Math.floor(phase * p.steps) % p.steps], a = 2 * Math.PI * phase, fl = p.flap * Math.cos(a)
+  const P = camera({ W, H, yaw, tilt, scale: Math.min(W / 1.95, H / 1.45) / b, cy: .6, depth: .18 / b })
+  paint(cx, P, parrot({ flap: fl, twist: -p.twist * Math.sin(a), angle: p.angle, half: b, root: p.chordRoot, tip: p.chordTip, edges: g.edge, on: row.map(s => s.on) }))
   cx.strokeStyle = cx.fillStyle = '#fff'; cx.lineWidth = 1.6
-  for (const [a, b] of A) {
-    const p = P(a), q = P(b), L = Math.hypot(q[0] - p[0], q[1] - p[1]); if (L < 3) continue
-    const ux = (q[0] - p[0]) / L, uy = (q[1] - p[1]) / L, h = Math.min(7, L * .5)
-    cx.beginPath(); cx.moveTo(p[0], p[1]); cx.lineTo(q[0] - ux * h, q[1] - uy * h); cx.stroke()
-    cx.beginPath(); cx.moveTo(q[0], q[1]); cx.lineTo(q[0] - ux * h - uy * h * .5, q[1] - uy * h + ux * h * .5); cx.lineTo(q[0] - ux * h + uy * h * .5, q[1] - uy * h - ux * h * .5); cx.fill()
+  for (const side of [1, -1]) for (let i = 1; i < p.strips; i += 2) {
+    const r = g.y[i], s = row[i], len = b * .72 / peak, o = [0, side * r * Math.cos(fl), r * Math.sin(fl) + .035 * b / .6]
+    const A = P(o), B = P([s.fx * len, o[1] - s.fz * Math.sin(fl) * len * side, o[2] + s.fz * Math.cos(fl) * len]), L = Math.hypot(B[0] - A[0], B[1] - A[1]); if (L < 3) continue
+    const ux = (B[0] - A[0]) / L, uy = (B[1] - A[1]) / L, h = Math.min(7, L * .5)
+    cx.beginPath(); cx.moveTo(A[0], A[1]); cx.lineTo(B[0] - ux * h, B[1] - uy * h); cx.stroke()
+    cx.beginPath(); cx.moveTo(B[0], B[1]); cx.lineTo(B[0] - ux * h - uy * h * .5, B[1] - uy * h + ux * h * .5); cx.lineTo(B[0] - ux * h + uy * h * .5, B[1] - uy * h - ux * h * .5); cx.fill()
   }
 }
 let was = 0, seen = true, frame = 0

@@ -18,6 +18,12 @@ A self-hosted network traffic analyzer for home labs. It learns what is normal, 
 
 [How it works](https://zaidswaiz.github.io/work/lanwatch/) · [Code and setup guide](https://github.com/zaidswaiz/lanwatch)
 
+### Wingbeat (ongoing)
+
+A flapping-wing simulator, and the first step toward a robotic bird. Change the wings and see the lift, thrust and power. The physics is checked against theory and published measurements.
+
+[Try it](https://zaidswaiz.github.io/work/wingbeat/) · [Code](work/wingbeat/) · Tests: `node --test work/wingbeat/wing.test.js`
+
 ## Run it locally
 
 ```

@@ -40,7 +40,7 @@ p{margin:0 0 16px;max-width:60ch}
 header .btn{background:#fff;color:var(--black)}header .btn:hover{background:var(--silver)}
 .src{min-height:44px;display:inline-flex;align-items:center}
 .go+.note{margin-top:18px}
-.note{font-size:15px;color:#aeb4bc}
+.note{font-size:15px;color:#aeb4bc}.silver .note{color:#43474e}
 section .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr);gap:12px clamp(24px,4vw,64px)}
 section p{font-size:clamp(18px,1.6vw,21px)}section .note{font-size:16px;margin:12px 0 0}
 footer .in{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:4px 24px;padding-block:26px}

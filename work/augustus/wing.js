@@ -64,71 +64,82 @@ function trailingWake(g, p) {
   })))
 }
 
-// Position and motion of one strip at a time.
-export function motion(p, r, t) {
-  const w = 2 * Math.PI * p.freq, s = p.twistShape === 'rigid' ? 1 : (r - p.offset) / p.halfSpan
-  const a = w * t, b = a + p.twistPhase
-  // Flap starts at the top. Twist is nose-down on the way down, nose-up on the way up.
-  return {
-    flap: p.flap * Math.cos(a), flapV: -p.flap * w * Math.sin(a), flapA: -p.flap * w * w * Math.cos(a),
-    pitch: p.angle + p.twist * s * Math.cos(b), pitchV: -p.twist * s * w * Math.sin(b), pitchA: -p.twist * s * w * w * Math.cos(b),
+// One wing that remembers its wake, moved one small step at a time by whoever owns it.
+// The motion is given in the body's own axes, so the same code serves a fixed stand and a flying bird.
+export class Wing {
+  constructor(params) {
+    const p = this.p = { ...defaults, ...params }, n = this.n = p.strips
+    this.g = geometry(p); this.inv = trailingWake(this.g, p).flatMap((r, i) => r.map((v, j) => v * Math.PI * this.g.chord[j]))
+    for (const k of ['x1', 'x2', 'lagA', 'lag', 'u', 'pitch', 'pitchV', 'pitchA', 'wd', 'h', 'V0', 'fx', 'fz', 'on', 'angle']) this[k] = new Float64Array(n)
+    this.shape = this.g.y.map(r => p.twistShape === 'rigid' ? 1 : (r - p.offset) / p.halfSpan)
+    this.fresh = true
+  }
+  // m: forward (airspeed along the body), up (body's rise through the air), turn (pitch rate),
+  //    flap, flapV, flapA, twist, twistV, twistA (at the tip), angle (fixed wing angle), x (pivot ahead of the turning point)
+  step(dt, m) {
+    const { p, g, n, inv, x1, x2, lagA, lag } = this, cf = Math.cos(m.flap), sf = Math.sin(m.flap)
+    for (let i = 0; i < n; i++) {
+      const r = g.y[i], c = g.chord[i], s = this.shape[i]
+      const a = m.angle + m.twist * s, av = m.twistV * s + m.turn, aa = m.twistA * s, cs = Math.cos(a), sn = Math.sin(a)
+      const h = r * m.flapV + (m.up + m.turn * m.x) * cf
+      const u = m.forward * cs + h * sn                               // along the chord, front to back
+      const w0 = m.forward * sn - h * cs                              // up through the wing, at the twist axis
+      const q = w0 + av * c * (.75 - p.axis)                          // at three-quarter chord
+      const V = Math.hypot(u, w0) || 1e-9
+      this.V0[i] = V
+      if (this.fresh) x1[i] = x2[i] = q
+      const k = 2 * V / c * dt
+      x1[i] = q + (x1[i] - q) * Math.exp(-.0455 * k); x2[i] = q + (x2[i] - q) * Math.exp(-.3 * k)
+      lag[i] = .5 * q + .165 * x1[i] + .335 * x2[i]
+      this.wd[i] = av * u - r * m.flapA * cs + aa * c * (.5 - p.axis)  // mid-chord, for added mass
+      this.u[i] = u; this.h[i] = r * m.flapV; this.pitch[i] = a; this.pitchV[i] = av; this.pitchA[i] = aa
+    }
+    let L = 0, X = 0, P = 0, T = 0
+    for (let i = 0; i < n; i++) {
+      const c = g.chord[i], u = this.u[i], a = this.pitch[i], av = this.pitchV[i], cs = Math.cos(a), sn = Math.sin(a), dy = g.dy[i]
+      let gam = 0
+      for (let j = 0, o = i * n; j < n; j++) gam += inv[o + j] * lag[j]
+      const w = gam / (Math.PI * c), ang = Math.atan2(w, Math.abs(u)), V = Math.hypot(u, w)
+      if (this.fresh) lagA[i] = ang
+      lagA[i] = ang + (lagA[i] - ang) * Math.exp(-this.V0[i] * dt / (p.stallLag * c))
+      const on = p.separation ? 1 / (1 + Math.exp((Math.abs(lagA[i]) - p.stall) / (p.stallWidth / 2))) : 1
+      const ws = w - av * c / 4
+      const circ = on * p.rho * u * gam + (1 - on) * .5 * p.rho * c * p.plate * V * w
+      const mass = Math.PI / 4 * p.rho * c * c * this.wd[i]
+      const suck = on * Math.PI * p.rho * c * ws * ws
+      const re = Math.max(this.V0[i] * c / p.nu, 1e3)
+      const rub = p.friction ? .5 * p.rho * c * (2 * 1.328 / Math.sqrt(re)) * p.form * u * Math.abs(u) : 0
+      const N = circ + mass, A = suck - rub                            // across the chord, and along it forwards
+      const fz = N * cs + A * sn, fx = A * cs - N * sn
+      // Nose-up moment about the twist axis. Stalled load acts at mid-chord.
+      const arm = on * (p.axis - .25) + (1 - on) * (p.axis - .5)
+      const M = circ * c * arm + mass * c * (p.axis - .5) - Math.PI / 4 * p.rho * c * c * (on * u * av * c / 4 + this.pitchA[i] * c * c / 32)
+      L += fz * cf * dy; X += fx * dy
+      P -= (fz * this.h[i] + M * m.twistV * this.shape[i]) * dy
+      T += (fz * cf * m.x - fx * g.y[i] * sf + M) * dy                 // nose-up moment on the body
+      this.fz[i] = fz; this.fx[i] = fx; this.on[i] = on; this.angle[i] = ang
+    }
+    this.fresh = false
+    this.lift = L; this.thrust = X; this.power = P; this.moment = T
   }
 }
 
-// Runs the wing until the wake settles, then returns one full beat. Forces are for ONE wing.
+// A wing on a stand, run until the wake settles, then one full beat. Forces are for ONE wing.
 export function simulate(params) {
-  const p = { ...defaults, ...params }, g = geometry(p), inv = trailingWake(g, p)
-  const n = p.strips, T = 1 / (p.freq || 1), dt = T / p.steps
-  const x1 = Array(n), x2 = Array(n), lagA = Array(n)
+  const wing = new Wing(params), { p, g } = wing, dt = 1 / (p.freq || 1) / p.steps, W = 2 * Math.PI * p.freq
   const out = { t: [], lift: [], thrust: [], power: [], flap: [], strips: [], area: g.area, geometry: g, params: p }
-  let fresh = true
   for (let k = 0; k < p.steps * p.beats; k++) {
-    const t = k * dt, last = k >= p.steps * (p.beats - 1)
-    const s = g.y.map((r, i) => {
-      const c = g.chord[i], m = motion(p, r, t), cs = Math.cos(m.pitch), sn = Math.sin(m.pitch), h = r * m.flapV
-      const u = p.speed * cs + h * sn                                  // along the chord, front to back
-      const w0 = p.speed * sn - h * cs                                 // up through the wing, at the twist axis
-      const q = w0 + m.pitchV * c * (.75 - p.axis)                     // at three-quarter chord
-      const du = m.pitchV * u                                          // rate of change of w0 from turning
-      const wd = du - r * m.flapA * cs + m.pitchA * c * (.5 - p.axis)  // mid-chord, for added mass
-      const V = Math.hypot(u, w0) || 1e-9
-      if (fresh) { x1[i] = x2[i] = q }
-      const e1 = Math.exp(-.0455 * 2 * V / c * dt), e2 = Math.exp(-.3 * 2 * V / c * dt)
-      x1[i] = q + (x1[i] - q) * e1; x2[i] = q + (x2[i] - q) * e2
-      return { c, r, m, cs, sn, h, u, V, wd, q, lag: .5 * q + .165 * x1[i] + .335 * x2[i] }
-    })
-    let L = 0, X = 0, P = 0
-    const row = []
-    for (let i = 0; i < n; i++) {
-      const o = s[i]
-      let gam = 0
-      for (let j = 0; j < n; j++) gam += inv[i][j] * Math.PI * s[j].c * s[j].lag
-      const w = gam / (Math.PI * o.c), ang = Math.atan2(w, Math.abs(o.u)), V = Math.hypot(o.u, w)
-      if (fresh) lagA[i] = ang
-      lagA[i] = ang + (lagA[i] - ang) * Math.exp(-o.V * dt / (p.stallLag * o.c))
-      const on = p.separation ? 1 / (1 + Math.exp((Math.abs(lagA[i]) - p.stall) / (p.stallWidth / 2))) : 1
-      const ws = w - o.m.pitchV * o.c / 4
-      const circ = on * p.rho * o.u * gam + (1 - on) * .5 * p.rho * o.c * p.plate * V * w
-      const mass = Math.PI / 4 * p.rho * o.c ** 2 * o.wd
-      const suck = on * Math.PI * p.rho * o.c * ws * ws
-      const re = Math.max(o.V * o.c / p.nu, 1e3)
-      const rub = p.friction ? .5 * p.rho * o.c * (2 * 1.328 / Math.sqrt(re)) * p.form * o.u * Math.abs(o.u) : 0
-      const N = circ + mass, A = suck - rub                            // across the chord, and along it forwards
-      const fz = N * o.cs + A * o.sn, fx = A * o.cs - N * o.sn
-      // Nose-up moment about the twist axis. Stalled load acts at mid-chord.
-      const arm = on * (p.axis - .25) + (1 - on) * (p.axis - .5)
-      const M = circ * o.c * arm + mass * o.c * (p.axis - .5)
-        - Math.PI / 4 * p.rho * o.c ** 2 * (on * o.u * o.m.pitchV * o.c / 4 + o.m.pitchA * o.c ** 2 / 32)
-      L += fz * Math.cos(o.m.flap) * g.dy[i]
-      X += fx * g.dy[i]
-      P -= (fz * o.h + M * o.m.pitchV) * g.dy[i]
-      if (last) row.push({ fz, fx, on, angle: ang })
+    // Flap starts at the top. Twist is nose-down on the way down, nose-up on the way up.
+    const a = W * k * dt, b = a + p.twistPhase
+    const m = {
+      forward: p.speed, up: 0, turn: 0, x: 0, angle: p.angle,
+      flap: p.flap * Math.cos(a), flapV: -p.flap * W * Math.sin(a), flapA: -p.flap * W * W * Math.cos(a),
+      twist: p.twist * Math.cos(b), twistV: -p.twist * W * Math.sin(b), twistA: -p.twist * W * W * Math.cos(b),
     }
-    fresh = false
-    if (last) {
-      out.t.push((k % p.steps) / p.steps); out.lift.push(L); out.thrust.push(X); out.power.push(P)
-      out.flap.push(s[0].m.flap); out.strips.push(row)
-    }
+    wing.step(dt, m)
+    if (k < p.steps * (p.beats - 1)) continue
+    out.t.push((k % p.steps) / p.steps); out.lift.push(wing.lift); out.thrust.push(wing.thrust); out.power.push(wing.power); out.flap.push(m.flap)
+    out.strips.push(Array.from({ length: wing.n }, (_, i) => ({ fz: wing.fz[i], fx: wing.fx[i], on: wing.on[i], angle: wing.angle[i] })))
   }
   const mean = a => a.reduce((x, y) => x + y, 0) / a.length
   out.mean = { lift: mean(out.lift), thrust: mean(out.thrust), power: mean(out.power) }
